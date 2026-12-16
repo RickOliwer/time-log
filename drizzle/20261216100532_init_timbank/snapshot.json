@@ -1,0 +1,803 @@
+{
+  "version": "8",
+  "dialect": "postgres",
+  "id": "4c12fdbb-9294-4e67-b75c-3307f74a7a1e",
+  "prevIds": ["00000000-0000-0000-0000-000000000000"],
+  "ddl": [
+    {
+      "isRlsEnabled": false,
+      "name": "customer",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "low_balance_alert",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "overtime_invoice",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "time_entry",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "isRlsEnabled": false,
+      "name": "timebank",
+      "entityType": "tables",
+      "schema": "public"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "customer"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "name",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "customer"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "org_nr",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "customer"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "1250",
+      "generated": null,
+      "identity": null,
+      "name": "hourly_rate_sek",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "customer"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "5",
+      "generated": null,
+      "identity": null,
+      "name": "low_balance_threshold_hours",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "customer"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "archived_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "customer"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "customer"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "low_balance_alert"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "customer_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "low_balance_alert"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "timebank_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "low_balance_alert"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "kind",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "low_balance_alert"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "sent_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "low_balance_alert"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "overtime_invoice"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "customer_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "overtime_invoice"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "hours",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "overtime_invoice"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "rate_sek",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "overtime_invoice"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "amount_sek",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "overtime_invoice"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "invoice_ref",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "overtime_invoice"
+    },
+    {
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "invoiced_through",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "overtime_invoice"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "overtime_invoice"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "time_entry"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "customer_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "time_entry"
+    },
+    {
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "work_date",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "time_entry"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "minutes_worked",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "time_entry"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "billed_hours",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "time_entry"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "description",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "time_entry"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "created_by",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "time_entry"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "time_entry"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "updated_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "time_entry"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "timebank"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "customer_id",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "timebank"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "hours",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "timebank"
+    },
+    {
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "price_sek",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "timebank"
+    },
+    {
+      "type": "date",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "purchased_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "timebank"
+    },
+    {
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "name": "note",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "timebank"
+    },
+    {
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "name": "created_at",
+      "entityType": "columns",
+      "schema": "public",
+      "table": "timebank"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "customer_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "low_balance_alert_customer_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "low_balance_alert"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "customer_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "invoiced_through",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "overtime_invoice_customer_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "overtime_invoice"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "customer_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "work_date",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "time_entry_customer_date_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "time_entry"
+    },
+    {
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "customer_id",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "name": "timebank_customer_idx",
+      "entityType": "indexes",
+      "schema": "public",
+      "table": "timebank"
+    },
+    {
+      "nameExplicit": false,
+      "columns": ["customer_id"],
+      "schemaTo": "public",
+      "tableTo": "customer",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "name": "low_balance_alert_customer_id_customer_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "low_balance_alert"
+    },
+    {
+      "nameExplicit": false,
+      "columns": ["timebank_id"],
+      "schemaTo": "public",
+      "tableTo": "timebank",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "name": "low_balance_alert_timebank_id_timebank_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "low_balance_alert"
+    },
+    {
+      "nameExplicit": false,
+      "columns": ["customer_id"],
+      "schemaTo": "public",
+      "tableTo": "customer",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "name": "overtime_invoice_customer_id_customer_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "overtime_invoice"
+    },
+    {
+      "nameExplicit": false,
+      "columns": ["customer_id"],
+      "schemaTo": "public",
+      "tableTo": "customer",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "name": "time_entry_customer_id_customer_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "time_entry"
+    },
+    {
+      "nameExplicit": false,
+      "columns": ["customer_id"],
+      "schemaTo": "public",
+      "tableTo": "customer",
+      "columnsTo": ["id"],
+      "onUpdate": "NO ACTION",
+      "onDelete": "RESTRICT",
+      "name": "timebank_customer_id_customer_id_fkey",
+      "entityType": "fks",
+      "schema": "public",
+      "table": "timebank"
+    },
+    {
+      "columns": ["id"],
+      "nameExplicit": false,
+      "name": "customer_pkey",
+      "schema": "public",
+      "table": "customer",
+      "entityType": "pks"
+    },
+    {
+      "columns": ["id"],
+      "nameExplicit": false,
+      "name": "low_balance_alert_pkey",
+      "schema": "public",
+      "table": "low_balance_alert",
+      "entityType": "pks"
+    },
+    {
+      "columns": ["id"],
+      "nameExplicit": false,
+      "name": "overtime_invoice_pkey",
+      "schema": "public",
+      "table": "overtime_invoice",
+      "entityType": "pks"
+    },
+    {
+      "columns": ["id"],
+      "nameExplicit": false,
+      "name": "time_entry_pkey",
+      "schema": "public",
+      "table": "time_entry",
+      "entityType": "pks"
+    },
+    {
+      "columns": ["id"],
+      "nameExplicit": false,
+      "name": "timebank_pkey",
+      "schema": "public",
+      "table": "timebank",
+      "entityType": "pks"
+    },
+    {
+      "nameExplicit": true,
+      "columns": ["timebank_id", "kind"],
+      "nullsNotDistinct": false,
+      "name": "low_balance_alert_once_per_bank",
+      "entityType": "uniques",
+      "schema": "public",
+      "table": "low_balance_alert"
+    },
+    {
+      "value": "length(btrim(\"name\")) > 0",
+      "name": "customer_name_not_blank",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "customer"
+    },
+    {
+      "value": "\"hourly_rate_sek\" >= 0",
+      "name": "customer_hourly_rate_not_negative",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "customer"
+    },
+    {
+      "value": "\"low_balance_threshold_hours\" >= 0",
+      "name": "customer_threshold_not_negative",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "customer"
+    },
+    {
+      "value": "\"kind\" in ('low', 'empty')",
+      "name": "low_balance_alert_kind_valid",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "low_balance_alert"
+    },
+    {
+      "value": "\"hours\" > 0",
+      "name": "overtime_invoice_hours_positive",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "overtime_invoice"
+    },
+    {
+      "value": "\"rate_sek\" >= 0",
+      "name": "overtime_invoice_rate_not_negative",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "overtime_invoice"
+    },
+    {
+      "value": "\"amount_sek\" = \"hours\" * \"rate_sek\"",
+      "name": "overtime_invoice_amount_is_hours_times_rate",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "overtime_invoice"
+    },
+    {
+      "value": "\"minutes_worked\" > 0",
+      "name": "time_entry_minutes_positive",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "time_entry"
+    },
+    {
+      "value": "\"billed_hours\" = (\"minutes_worked\" + 59) / 60",
+      "name": "time_entry_billed_hours_rounded_up",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "time_entry"
+    },
+    {
+      "value": "length(btrim(\"description\")) > 0",
+      "name": "time_entry_description_not_blank",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "time_entry"
+    },
+    {
+      "value": "\"hours\" > 0",
+      "name": "timebank_hours_positive",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "timebank"
+    },
+    {
+      "value": "\"price_sek\" >= 0",
+      "name": "timebank_price_not_negative",
+      "entityType": "checks",
+      "schema": "public",
+      "table": "timebank"
+    }
+  ],
+  "renames": []
+}

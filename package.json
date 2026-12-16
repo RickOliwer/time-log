@@ -1,6 +1,6 @@
 {
   "name": "time-log",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "imports": {
@@ -14,10 +14,14 @@
     "verify": "vp check && vp test run",
     "e2e": "playwright test",
     "ready": "bun run verify && bun run e2e && vp build",
-    "clean:checks": "rm -rf .screenshots .playwright-cli test-results playwright-report"
+    "clean:checks": "rm -rf .screenshots .playwright-cli test-results playwright-report",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@neondatabase/serverless": "^1.0.2",
     "@tailwindcss/vite": "^4.1.18",
     "@tanstack/react-form": "1.33.5",
     "@tanstack/react-query": "5.107.1",
@@ -27,6 +31,7 @@
     "@tanstack/react-table": "^8.21.3",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "drizzle-orm": "^1.0.0-rc.5",
     "lucide-react": "^0.577.0",
     "nitro": "3.0.260610-beta",
     "react": "^19.2.0",
@@ -37,12 +42,15 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@playwright/test": "^1.66.0",
     "@tanstack/intent": "^0.5.7",
     "@types/node": "^22.10.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.1",
+    "dotenv": "^17.3.1",
+    "drizzle-kit": "^1.0.0-rc.5",
     "typescript": "^6.0.2",
     "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
     "vite-plus": "1.4.0"

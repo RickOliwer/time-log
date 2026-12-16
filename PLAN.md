@@ -67,6 +67,7 @@ The work is split into **small PRs that you review one at a time**. This session
 - `/admin`: customer list in a TanStack Table showing remaining hours, a low/overtime badge and uninvoiced overtime.
 - `/admin/kunder/ny` and customer editing (TanStack Form + zod).
 - Adding, editing and deleting banks; a bank can only be deleted while unused.
+- A bank can't be added or edited to a purchase date on or before the customer's latest `invoicedThrough`. Such a bank would cover overtime that is already invoiced, and the ledger would report more invoiced overtime than was worked (it throws on that). Use `isLocked` from `src/server/ledger.ts` for this check.
 
 ### PR 5: Time logging
 - A "Logga tid" form with date, hours + minutes and a description, plus a live preview: "Debiteras: 4 h".
