@@ -60,6 +60,8 @@ test.describe("signed in as a customer contact", () => {
       "/admin/kunder/some-customer",
       "/admin/kunder/some-customer/timbanker/ny",
       "/admin/kunder/some-customer/timbanker/some-bank",
+      "/admin/kunder/some-customer/tid/ny",
+      "/admin/kunder/some-customer/tid/some-entry",
     ]) {
       await page.goto(path);
 

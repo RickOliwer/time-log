@@ -35,7 +35,7 @@ function refuse(message: string): RuleResult {
   return { ok: false, message };
 }
 
-function lockedDateMessage(invoices: readonly OvertimeInvoice[]): string {
+export function lockedDateMessage(invoices: readonly OvertimeInvoice[]): string {
   return `Datumet ligger i en period som redan är fakturerad (till och med ${latestInvoicedThrough(invoices)}). Välj ett senare datum.`;
 }
 
@@ -43,7 +43,7 @@ const LOCKED_BANK_MESSAGE =
   "Timbanken ligger i en period som redan är fakturerad och kan inte ändras eller tas bort.";
 
 /** The ledger throws when invoiced overtime exceeds worked overtime. A change must never cause it. */
-function staysConsistent(ledger: CustomerLedger): RuleResult {
+export function staysConsistent(ledger: CustomerLedger): RuleResult {
   try {
     balance(ledger);
     return OK;

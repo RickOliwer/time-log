@@ -13,8 +13,18 @@ function sql() {
   return neon(process.env.DATABASE_URL ?? "");
 }
 
-export function uniqueName(label: string): string {
-  return `${TEST_PREFIX}${label} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+/**
+ * Names and cleanup for one spec file. Spec files run in parallel, so each gets its own prefix and
+ * only ever removes its own customers, never another file's.
+ */
+export function testNames(tag: string) {
+  const prefix = `${TEST_PREFIX}${tag} `;
+  return {
+    prefix,
+    uniqueName: (label: string) =>
+      `${prefix}${label} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+    cleanup: () => deleteCustomersStartingWith(prefix),
+  };
 }
 
 export async function createCustomerRow(
@@ -39,16 +49,30 @@ export async function addBankRow(
   return id;
 }
 
-/** Work that bills exactly `billedHours` hours (whole hours of minutes). */
+/**
+ * One piece of work. By default it is whole hours of minutes. Pass `minutes` for something like
+ * 190 minutes: `billedHours` must then be the rounded-up hours, which the database checks.
+ */
 export async function addWorkRow(
   customerId: string,
   workDate: string,
   billedHours: number,
-): Promise<void> {
+  options: { minutes?: number; description?: string } = {},
+): Promise<string> {
+  const id = crypto.randomUUID();
   await sql()`insert into time_entry
       (id, customer_id, work_date, minutes_worked, billed_hours, description, created_by)
-    select ${crypto.randomUUID()}, ${customerId}, ${workDate}, ${billedHours * 60}, ${billedHours},
-      'e2e', id from "user" where email = ${ADMIN.email}`;
+    select ${id}, ${customerId}, ${workDate}, ${options.minutes ?? billedHours * 60},
+      ${billedHours}, ${options.description ?? "e2e"}, id
+    from "user" where email = ${ADMIN.email}`;
+  return id;
+}
+
+/** The email of the user who logged the work with this description. */
+export async function whoLoggedWork(description: string): Promise<string | undefined> {
+  const rows = await sql()`select u.email from time_entry t join "user" u on u.id = t.created_by
+    where t.description = ${description}`;
+  return (rows[0] as { email?: string } | undefined)?.email;
 }
 
 export async function addInvoiceRow(
@@ -63,13 +87,18 @@ export async function addInvoiceRow(
       ${invoicedThrough})`;
 }
 
-/** Removes every test customer and what hangs on it, children first. */
-export async function deleteTestCustomers(): Promise<void> {
-  const like = `${TEST_PREFIX}%`;
+/** Removes the customers whose name starts with `prefix`, and what hangs on them, children first. */
+export async function deleteCustomersStartingWith(prefix: string): Promise<void> {
+  const like = `${prefix}%`;
   const db = sql();
   await db`delete from low_balance_alert where customer_id in (select id from customer where name like ${like})`;
   await db`delete from overtime_invoice where customer_id in (select id from customer where name like ${like})`;
   await db`delete from time_entry where customer_id in (select id from customer where name like ${like})`;
   await db`delete from timebank where customer_id in (select id from customer where name like ${like})`;
   await db`delete from customer where name like ${like}`;
+}
+
+/** Removes every test customer from every spec file. For a manual cleanup, never inside a spec. */
+export function deleteTestCustomers(): Promise<void> {
+  return deleteCustomersStartingWith(TEST_PREFIX);
 }

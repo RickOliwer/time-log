@@ -49,6 +49,19 @@ export interface TimebankRow {
   readonly locked: boolean;
 }
 
+export interface TimeEntryRow {
+  readonly id: string;
+  readonly workDate: string;
+  readonly minutesWorked: number;
+  /** Every started hour, as the database enforces it. */
+  readonly billedHours: number;
+  readonly description: string;
+  /** How many of the billed hours no timbank covered. */
+  readonly overtimeHours: number;
+  /** Worked in a period that has been invoiced, so it can no longer be changed. */
+  readonly locked: boolean;
+}
+
 export interface CustomerDetail {
   readonly customer: {
     readonly id: string;
@@ -60,11 +73,13 @@ export interface CustomerDetail {
   readonly summary: CustomerSummary;
   /** Oldest first, the order the hours are used in. */
   readonly timebanks: readonly TimebankRow[];
+  /** Newest work first. */
+  readonly entries: readonly TimeEntryRow[];
   readonly invoicedThrough: string | null;
 }
 
 /** One customer's ledger input, or null if there is no such customer. */
-async function loadLedger(customerId: string) {
+export async function loadLedger(customerId: string) {
   const [row] = await db.select().from(customer).where(eq(customer.id, customerId));
   if (!row) return null;
 
@@ -75,13 +90,11 @@ async function loadLedger(customerId: string) {
       .where(eq(timebank.customerId, customerId))
       .orderBy(asc(timebank.purchasedAt), asc(timebank.createdAt)),
     db
-      .select({
-        id: timeEntry.id,
-        workDate: timeEntry.workDate,
-        billedHours: timeEntry.billedHours,
-      })
+      .select()
       .from(timeEntry)
-      .where(eq(timeEntry.customerId, customerId)),
+      .where(eq(timeEntry.customerId, customerId))
+      // Created order, so work on the same date is spent in the order it was logged.
+      .orderBy(asc(timeEntry.createdAt)),
     db
       .select({ hours: overtimeInvoice.hours, invoicedThrough: overtimeInvoice.invoicedThrough })
       .from(overtimeInvoice)
@@ -95,11 +108,15 @@ async function loadLedger(customerId: string) {
   }));
   const ledger: CustomerLedger = {
     banks,
-    entries: entryRows satisfies WorkEntry[],
+    entries: entryRows.map((entry): WorkEntry => ({
+      id: entry.id,
+      workDate: entry.workDate,
+      billedHours: entry.billedHours,
+    })),
     invoices: invoiceRows satisfies OvertimeInvoice[],
     hourlyRateSek: row.hourlyRateSek,
   };
-  return { customer: row, bankRows, ledger };
+  return { customer: row, bankRows, entryRows, ledger };
 }
 
 /** Every active customer, with where they stand. Four queries however many customers there are. */
@@ -142,8 +159,9 @@ export async function getCustomerDetail(customerId: string): Promise<CustomerDet
   const loaded = await loadLedger(customerId);
   if (!loaded) return null;
 
-  const { customer: row, bankRows, ledger } = loaded;
-  const usage = allocate(ledger.banks, ledger.entries).banks;
+  const { customer: row, bankRows, entryRows, ledger } = loaded;
+  const allocation = allocate(ledger.banks, ledger.entries);
+  const usage = allocation.banks;
 
   return {
     customer: {
@@ -173,6 +191,21 @@ export async function getCustomerDetail(customerId: string): Promise<CustomerDet
         locked: isLocked(bank.purchasedAt, ledger.invoices),
       };
     }),
+    entries: entryRows
+      .map((entry) => ({
+        id: entry.id,
+        workDate: entry.workDate,
+        minutesWorked: entry.minutesWorked,
+        billedHours: entry.billedHours,
+        description: entry.description,
+        overtimeHours:
+          allocation.entries.find((allocated) => allocated.entryId === entry.id)?.overtimeHours ??
+          0,
+        locked: isLocked(entry.workDate, ledger.invoices),
+      }))
+      // Newest work first; the same date keeps the last logged on top.
+      .reverse()
+      .sort((a, b) => (a.workDate < b.workDate ? 1 : a.workDate > b.workDate ? -1 : 0)),
     invoicedThrough: latestInvoicedThrough(ledger.invoices),
   };
 }

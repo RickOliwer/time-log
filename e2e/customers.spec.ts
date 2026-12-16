@@ -7,13 +7,13 @@ import {
   addInvoiceRow,
   addWorkRow,
   createCustomerRow,
-  deleteTestCustomers,
-  uniqueName,
+  testNames,
 } from "./test-data.ts";
 
 test.use({ storageState: ADMIN.storageState });
-test.beforeAll(deleteTestCustomers);
-test.afterAll(deleteTestCustomers);
+const { prefix, uniqueName, cleanup } = testNames("kunder");
+test.beforeAll(cleanup);
+test.afterAll(cleanup);
 
 /** A form button is disabled until the page has loaded its JavaScript. */
 async function readyButton(page: Page, name: string) {
@@ -105,7 +105,8 @@ test.describe("customers", () => {
 
     await page.goto("/admin");
 
-    const rowFor = (label: string) => page.getByRole("row", { name: new RegExp(`E2E ${label} `) });
+    const rowFor = (label: string) =>
+      page.getByRole("row", { name: new RegExp(`${prefix}${label} `) });
     await expect(rowFor("Ordning")).toContainText("7 h av 10 h");
     await expect(rowFor("Ordning")).toContainText("I ordning");
     await expect(rowFor("Låg")).toContainText("4 h av 10 h");

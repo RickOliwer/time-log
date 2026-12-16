@@ -5,6 +5,7 @@ import { CustomerForm } from "#/components/customers/customer-form.tsx";
 import { CustomerNotFound } from "#/components/customers/customer-not-found.tsx";
 import { CustomerStatusBadge } from "#/components/customers/customer-status-badge.tsx";
 import { TimebankTable } from "#/components/customers/timebank-table.tsx";
+import { TimeEntryTable } from "#/components/customers/time-entry-table.tsx";
 import { buttonVariants } from "#/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
 import { formatHours, formatSek } from "#/lib/format.ts";
@@ -23,7 +24,7 @@ export const Route = createFileRoute("/admin/kunder/$customerId/")({
 function CustomerPage() {
   const detail = Route.useLoaderData();
   const router = useRouter();
-  const { customer, summary, timebanks } = detail;
+  const { customer, summary, timebanks, entries } = detail;
 
   async function save(values: CustomerFormValues): Promise<string | undefined> {
     const result = await updateCustomerFn({ data: { customerId: customer.id, ...values } });
@@ -67,6 +68,22 @@ function CustomerPage() {
         </CardHeader>
         <CardContent>
           <TimebankTable customerId={customer.id} timebanks={timebanks} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex-row items-center justify-between gap-4">
+          <CardTitle className="text-xl">Arbetad tid</CardTitle>
+          <Link
+            to="/admin/kunder/$customerId/tid/ny"
+            params={{ customerId: customer.id }}
+            className={buttonVariants({ size: "sm" })}
+          >
+            Logga tid
+          </Link>
+        </CardHeader>
+        <CardContent>
+          <TimeEntryTable customerId={customer.id} entries={entries} />
         </CardContent>
       </Card>
 
