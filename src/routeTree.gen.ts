@@ -18,7 +18,11 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as PortalRouteImport } from './routes/portal'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as PortalIndexRouteImport } from './routes/portal.index'
+import { Route as AdminKunderNyRouteImport } from './routes/admin.kunder.ny'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as AdminKunderCustomerIdIndexRouteImport } from './routes/admin.kunder.$customerId.index'
+import { Route as AdminKunderCustomerIdTimbankerTimebankIdRouteImport } from './routes/admin.kunder.$customerId.timbanker.$timebankId'
+import { Route as AdminKunderCustomerIdTimbankerNyRouteImport } from './routes/admin.kunder.$customerId.timbanker.ny'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -65,11 +69,34 @@ const PortalIndexRoute = PortalIndexRouteImport.update({
   path: '/',
   getParentRoute: () => PortalRoute,
 } as any)
+const AdminKunderNyRoute = AdminKunderNyRouteImport.update({
+  id: '/kunder/ny',
+  path: '/kunder/ny',
+  getParentRoute: () => AdminRoute,
+} as any)
 const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   id: '/api/auth/$',
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminKunderCustomerIdIndexRoute =
+  AdminKunderCustomerIdIndexRouteImport.update({
+    id: '/kunder/$customerId/',
+    path: '/kunder/$customerId/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminKunderCustomerIdTimbankerTimebankIdRoute =
+  AdminKunderCustomerIdTimbankerTimebankIdRouteImport.update({
+    id: '/kunder/$customerId/timbanker/$timebankId',
+    path: '/kunder/$customerId/timbanker/$timebankId',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminKunderCustomerIdTimbankerNyRoute =
+  AdminKunderCustomerIdTimbankerNyRouteImport.update({
+    id: '/kunder/$customerId/timbanker/ny',
+    path: '/kunder/$customerId/timbanker/ny',
+    getParentRoute: () => AdminRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -81,7 +108,11 @@ export interface FileRoutesByFullPath {
   '/portal': typeof PortalRouteWithChildren
   '/admin/': typeof AdminIndexRoute
   '/portal/': typeof PortalIndexRoute
+  '/admin/kunder/ny': typeof AdminKunderNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/admin/kunder/$customerId/': typeof AdminKunderCustomerIdIndexRoute
+  '/admin/kunder/$customerId/timbanker/$timebankId': typeof AdminKunderCustomerIdTimbankerTimebankIdRoute
+  '/admin/kunder/$customerId/timbanker/ny': typeof AdminKunderCustomerIdTimbankerNyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -91,7 +122,11 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/admin': typeof AdminIndexRoute
   '/portal': typeof PortalIndexRoute
+  '/admin/kunder/ny': typeof AdminKunderNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/admin/kunder/$customerId': typeof AdminKunderCustomerIdIndexRoute
+  '/admin/kunder/$customerId/timbanker/$timebankId': typeof AdminKunderCustomerIdTimbankerTimebankIdRoute
+  '/admin/kunder/$customerId/timbanker/ny': typeof AdminKunderCustomerIdTimbankerNyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -104,7 +139,11 @@ export interface FileRoutesById {
   '/portal': typeof PortalRouteWithChildren
   '/admin/': typeof AdminIndexRoute
   '/portal/': typeof PortalIndexRoute
+  '/admin/kunder/ny': typeof AdminKunderNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/admin/kunder/$customerId/': typeof AdminKunderCustomerIdIndexRoute
+  '/admin/kunder/$customerId/timbanker/$timebankId': typeof AdminKunderCustomerIdTimbankerTimebankIdRoute
+  '/admin/kunder/$customerId/timbanker/ny': typeof AdminKunderCustomerIdTimbankerNyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -118,7 +157,11 @@ export interface FileRouteTypes {
     | '/portal'
     | '/admin/'
     | '/portal/'
+    | '/admin/kunder/ny'
     | '/api/auth/$'
+    | '/admin/kunder/$customerId/'
+    | '/admin/kunder/$customerId/timbanker/$timebankId'
+    | '/admin/kunder/$customerId/timbanker/ny'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -128,7 +171,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/admin'
     | '/portal'
+    | '/admin/kunder/ny'
     | '/api/auth/$'
+    | '/admin/kunder/$customerId'
+    | '/admin/kunder/$customerId/timbanker/$timebankId'
+    | '/admin/kunder/$customerId/timbanker/ny'
   id:
     | '__root__'
     | '/'
@@ -140,7 +187,11 @@ export interface FileRouteTypes {
     | '/portal'
     | '/admin/'
     | '/portal/'
+    | '/admin/kunder/ny'
     | '/api/auth/$'
+    | '/admin/kunder/$customerId/'
+    | '/admin/kunder/$customerId/timbanker/$timebankId'
+    | '/admin/kunder/$customerId/timbanker/ny'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -219,6 +270,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalIndexRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/admin/kunder/ny': {
+      id: '/admin/kunder/ny'
+      path: '/kunder/ny'
+      fullPath: '/admin/kunder/ny'
+      preLoaderRoute: typeof AdminKunderNyRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/api/auth/$': {
       id: '/api/auth/$'
       path: '/api/auth/$'
@@ -226,15 +284,45 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/kunder/$customerId/': {
+      id: '/admin/kunder/$customerId/'
+      path: '/kunder/$customerId'
+      fullPath: '/admin/kunder/$customerId/'
+      preLoaderRoute: typeof AdminKunderCustomerIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/kunder/$customerId/timbanker/$timebankId': {
+      id: '/admin/kunder/$customerId/timbanker/$timebankId'
+      path: '/kunder/$customerId/timbanker/$timebankId'
+      fullPath: '/admin/kunder/$customerId/timbanker/$timebankId'
+      preLoaderRoute: typeof AdminKunderCustomerIdTimbankerTimebankIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/kunder/$customerId/timbanker/ny': {
+      id: '/admin/kunder/$customerId/timbanker/ny'
+      path: '/kunder/$customerId/timbanker/ny'
+      fullPath: '/admin/kunder/$customerId/timbanker/ny'
+      preLoaderRoute: typeof AdminKunderCustomerIdTimbankerNyRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
 interface AdminRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminKunderNyRoute: typeof AdminKunderNyRoute
+  AdminKunderCustomerIdIndexRoute: typeof AdminKunderCustomerIdIndexRoute
+  AdminKunderCustomerIdTimbankerTimebankIdRoute: typeof AdminKunderCustomerIdTimbankerTimebankIdRoute
+  AdminKunderCustomerIdTimbankerNyRoute: typeof AdminKunderCustomerIdTimbankerNyRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
+  AdminKunderNyRoute: AdminKunderNyRoute,
+  AdminKunderCustomerIdIndexRoute: AdminKunderCustomerIdIndexRoute,
+  AdminKunderCustomerIdTimbankerTimebankIdRoute:
+    AdminKunderCustomerIdTimbankerTimebankIdRoute,
+  AdminKunderCustomerIdTimbankerNyRoute: AdminKunderCustomerIdTimbankerNyRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)

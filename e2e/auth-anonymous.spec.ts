@@ -17,7 +17,7 @@ test.describe("signed out", () => {
     await expect(page).toHaveURL(/\/login\?.*redirect=%2Fadmin/);
     await expect(page).toHaveURL(/metod=losenord/);
     await expect(page.getByRole("button", { name: "Logga in" })).toBeVisible();
-    await expect(page.getByText("Här kommer kunderna")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Kunder" })).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 

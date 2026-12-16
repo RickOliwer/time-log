@@ -1,0 +1,135 @@
+import { Link } from "@tanstack/react-router";
+import {
+  createColumnHelper,
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
+import { useMemo } from "react";
+
+import { DeleteTimebankButton } from "#/components/customers/delete-timebank-button.tsx";
+import { Badge } from "#/components/ui/badge.tsx";
+import { buttonVariants } from "#/components/ui/button.tsx";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "#/components/ui/table.tsx";
+import { formatHours, formatSek } from "#/lib/format.ts";
+import type { TimebankRow } from "#/server/customers.ts";
+
+const column = createColumnHelper<TimebankRow>();
+
+export function TimebankTable({
+  customerId,
+  timebanks,
+}: {
+  customerId: string;
+  timebanks: readonly TimebankRow[];
+}) {
+  const data = useMemo(() => [...timebanks], [timebanks]);
+
+  const columns = useMemo(
+    () => [
+      column.accessor("purchasedAt", { header: "Köpt" }),
+      column.accessor("hours", {
+        header: "Timmar",
+        cell: ({ getValue }) => formatHours(getValue()),
+      }),
+      column.display({
+        id: "left",
+        header: "Kvar",
+        cell: ({ row }) =>
+          `${formatHours(row.original.remainingHours)} av ${formatHours(row.original.hours)}`,
+      }),
+      column.accessor("priceSek", {
+        header: "Pris",
+        cell: ({ getValue }) => `${formatSek(getValue())} exkl. moms`,
+      }),
+      column.accessor("note", {
+        header: "Anteckning",
+        cell: ({ getValue }) => getValue() ?? "–",
+      }),
+      column.display({
+        id: "state",
+        header: "Status",
+        cell: ({ row }) =>
+          row.original.locked ? (
+            <Badge variant="outline">Fakturerad period</Badge>
+          ) : row.original.usedHours > 0 ? (
+            <Badge variant="secondary">Använd</Badge>
+          ) : (
+            "–"
+          ),
+      }),
+      column.display({
+        id: "actions",
+        header: () => <span className="sr-only">Åtgärder</span>,
+        cell: ({ row }) => {
+          const bank = row.original;
+          if (bank.locked) return null;
+          return (
+            <div className="flex justify-end gap-2">
+              <Link
+                to="/admin/kunder/$customerId/timbanker/$timebankId"
+                params={{ customerId, timebankId: bank.id }}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                Ändra
+              </Link>
+              {bank.usedHours === 0 && (
+                <DeleteTimebankButton customerId={customerId} timebank={bank} />
+              )}
+            </div>
+          );
+        },
+      }),
+    ],
+    [customerId],
+  );
+
+  const table = useReactTable({
+    data,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    getRowId: (bank) => bank.id,
+  });
+
+  return (
+    <Table>
+      <TableHeader>
+        {table.getHeaderGroups().map((headerGroup) => (
+          <TableRow key={headerGroup.id}>
+            {headerGroup.headers.map((header) => (
+              <TableHead key={header.id}>
+                {flexRender(header.column.columnDef.header, header.getContext())}
+              </TableHead>
+            ))}
+          </TableRow>
+        ))}
+      </TableHeader>
+      <TableBody>
+        {table.getRowModel().rows.length === 0 ? (
+          <TableRow>
+            <TableCell colSpan={columns.length} className="text-muted-foreground h-24 text-center">
+              Ingen timbank ännu.
+            </TableCell>
+          </TableRow>
+        ) : (
+          table.getRowModel().rows.map((row) => (
+            <TableRow key={row.id}>
+              {row.getVisibleCells().map((cell) => (
+                <TableCell key={cell.id}>
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))
+        )}
+      </TableBody>
+    </Table>
+  );
+}

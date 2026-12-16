@@ -68,6 +68,7 @@ The work is split into **small PRs that you review one at a time**. This session
 - `/admin`: customer list in a TanStack Table showing remaining hours, a low/overtime badge and uninvoiced overtime.
 - `/admin/kunder/ny` and customer editing (TanStack Form + zod).
 - Adding, editing and deleting banks; a bank can only be deleted while unused.
+- Done in PR 4: the customer table (hours left, status badge, uninvoiced overtime), create and edit customers, add/edit/delete timbanks. Statuses, in order of importance: error, overtime, empty, low, none, ok (`customer-summary.ts`). Rules are in `src/server/timebank-rules.ts`: a bank in an invoiced period is locked (no edit, no delete), a used bank can't be deleted, and an edit can never leave more overtime invoiced than worked. Not in PR 4: archiving customers (`archivedAt` exists, no screen yet).
 - A bank can't be added or edited to a purchase date on or before the customer's latest `invoicedThrough`. Such a bank would cover overtime that is already invoiced, and the ledger would report more invoiced overtime than was worked (it throws on that). Use `isLocked` from `src/server/ledger.ts` for this check.
 
 ### PR 5: Time logging
