@@ -1,0 +1,16 @@
+node_modules
+.DS_Store
+dist
+dist-ssr
+*.local
+.env
+.env.*
+!.env.example
+.nitro
+.tanstack
+.output
+.vinxi
+__unconfig*
+
+# Vercel CLI project link and local build output
+.vercel

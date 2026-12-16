@@ -1,0 +1,99 @@
+# Timbank: hour tracking for prepaid customer hours
+
+## Context
+Customers buy a "timbank": prepaid hours (e.g. 30 h) at a discount on the normal 1250 SEK/h ex moms. Right now, hours worked are written in a document. That document can be lost, and customers can't see how much they have left. We'll build a small hosted web app, in Swedish, that:
+- stores the data safely
+- lets you log work
+- lets customers log in and see their balance and history
+- tracks overtime for invoicing
+- warns when a bank runs low
+
+The work is split into **small PRs that you review one at a time**. This session only does **PR 1**: the project setup with a hello world page, plus this full plan saved as `PLAN.md` in the project root. After that you add skills and agent rules yourself before PR 2.
+
+**Decisions made:**
+- Stack: TanStack Start on Vercel.
+- Customer login, with several contacts per company.
+- The UI is in Swedish.
+- Every started hour is billed: 3 h 10 min counts as 4 h.
+- Overtime is invoiced separately, so a new bank always starts full.
+
+## Stack (all PRs)
+- **Vite+** (`vp`) with bun: Oxlint + Oxfmt via `vp check`, Vitest via `vp test` (import from `vite-plus/test`)
+- **TanStack Start / Router**, **TanStack Form** for every form, **TanStack Table** for every table, **TanStack Query** only where client fetching is needed
+- **shadcn/ui on Base UI** (`@base-ui/react`, `components.json`), Tailwind 4
+- Drizzle + Neon (`drizzle-orm/neon-http`), Better Auth (invite-only email+password), SendGrid, zod, deployed to Vercel `fra1`
+- The setup follows `/Users/rc/Desktop/code/work/capace-domains`, which already uses this stack: its `package.json`, `vite.config.ts`, `tsconfig.json`, `components.json` and `vercel.json` are the reference.
+
+## PR plan
+
+### PR 1: Setup + hello world (this session)
+- Create `/Users/rc/Desktop/code/time-log` and run `git init` with `main`. I don't commit; you review and commit.
+- Scaffold:
+  - TanStack Start with Vite+ (`vp dev`, `vp build`, `vp check`, `vp test`), bun, TypeScript strict, `#/*` import alias, `vercel.json`
+- Tailwind 4 + shadcn/ui (Base UI flavor) with `components.json`, and only the `button` component added.
+- Install TanStack Form, Table and Query now and wire up the Query provider, so later PRs only add usage.
+- `src/routes/index.tsx` shows a Swedish "Hej världen – Timbank" page using the shadcn `Button`.
+- Add one trivial Vitest test (e.g. `src/lib/utils.test.ts` for `cn`) so `vp test run` proves the setup works.
+- `.gitignore` (`.env*`, `node_modules`, build output) and `README.md` with the commands.
+- **Save this full plan as `PLAN.md` in the project root.**
+- No database, auth, CLAUDE.md or docs yet. You add the agent rules and skills.
+
+### PR 2: Database + domain model + ledger rules
+- Drizzle + Neon config, migrations, `.env.example`.
+- Schema (`src/db/schema.ts`):
+  - `customer`: name, orgNr?, hourlyRateSek default 1250, lowBalanceThresholdHours default 5, archivedAt?
+  - `timebank`: customerId, hours, priceSek total ex moms, purchasedAt, note?
+  - `time_entry`: customerId, workDate, minutesWorked, billedHours = ceil(min/60), description, createdBy
+  - `overtime_invoice`: customerId, hours, rateSek snapshot, amountSek, invoiceRef?, invoicedThrough
+  - `low_balance_alert`: customerId, timebankId, kind `low` | `empty`, sentAt
+- Pure functions in `src/server/ledger.ts`, all unit-tested:
+  - `billedHoursFor`: ceil to whole hours; ≤ 0 is rejected.
+  - `allocate`: oldest bank first, only from banks bought on or before the work date. An entry can be split across banks. The rest is overtime, and a later bank never covers earlier overtime.
+  - `balance`: remaining hours, overtime, and uninvoiced overtime in SEK.
+  - `alertsToSend`: "low" when the threshold is crossed, "empty" at 0 or in overtime, each sent only once.
+  - The lock rule: entries on or before the latest `invoicedThrough` can't be changed.
+
+### PR 3: Auth
+- Better Auth with an admin role and a `customer` role, plus `user.customerId`.
+- Invite-only: the reset link doubles as the invite, with DB rate limiting. Same pattern as `capace-domains/src/lib/auth.ts`.
+- Routes: `/login`, `/glomt-losenord`, `/aterstall-losenord`.
+- `create-admin` script.
+- Guards `requireAdmin()` and `requireCustomer()`. Customer guards always read `customerId` from the session, never from input.
+- Tests: access-control tests.
+
+### PR 4: Admin, customers and banks
+- `/admin`: customer list in a TanStack Table showing remaining hours, a low/overtime badge and uninvoiced overtime.
+- `/admin/kunder/ny` and customer editing (TanStack Form + zod).
+- Adding, editing and deleting banks; a bank can only be deleted while unused.
+
+### PR 5: Time logging
+- A "Logga tid" form with date, hours + minutes and a description, plus a live preview: "Debiteras: 4 h".
+- The entry list as a TanStack Table, with edit and delete that respect the lock.
+
+### PR 6: Customer contacts + customer portal
+- Invite and remove contacts. Invites are sent by SendGrid email; locally the email is only logged.
+- `/` for customers:
+  - "Kvar: 12 h av 30 h" with a progress bar
+  - banks and work log as TanStack Tables
+  - an overtime notice
+  - "exkl. moms" next to amounts
+- Tests: a customer can only see their own data and can't reach `/admin`.
+
+### PR 7: Overtime invoicing + low-balance alerts
+- "Markera som fakturerad": creates an `overtime_invoice` row and locks the entries it covers.
+- CSV export: date, description, billed hours, rate, amount ex moms.
+- After an entry is logged or edited, `alertsToSend` runs. Alerts are emailed to you and the contacts via `waitUntil`.
+- The email boundary is mocked in tests.
+
+### PR 8: Deploy
+- Vercel project, the Neon integration with a `dev` branch, env vars (`DATABASE_URL`, `BETTER_AUTH_SECRET`/`URL`, `SENDGRID_API_KEY`, sender), and `db:migrate` against prod.
+- I write the steps; you deploy.
+
+## Verification (PR 1)
+1. Run `vp install`, `vp check` (Oxlint + Oxfmt + types) and `vp test run`; all must pass.
+2. Check port 3000 with `lsof -nP -iTCP:3000 -sTCP:LISTEN`. If it's taken, ask you before starting anything.
+3. Start `vp dev` in the background and note the PID/task id. Load `http://localhost:3000` and confirm the hello world page and the shadcn button render.
+4. Run `vp build`, which must succeed.
+5. Stop the dev server by its PID and confirm port 3000 is free.
+6. Give you a commit message, e.g. `chore: scaffold TanStack Start app with shadcn/base-ui, Vite+ and hello world page`.
+7. After plan mode, save a memory: you want small, reviewable PRs instead of one big implementation.
