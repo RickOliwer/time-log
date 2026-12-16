@@ -74,6 +74,7 @@ The work is split into **small PRs that you review one at a time**. This session
 ### PR 5: Time logging
 - A "Logga tid" form with date, hours + minutes and a description, plus a live preview: "Debiteras: 4 h".
 - The entry list as a TanStack Table, with edit and delete that respect the lock.
+- Done in PR 5 (admin side): "Logga tid" and edit/delete on the customer page (`/admin/kunder/<id>/tid/...`), with the live "Debiteras: 4 h" preview using the ledger's own `billedHoursFor`. Billed hours are never taken from the form. Rules are in `src/server/time-entry-rules.ts`: work on or before the latest `invoicedThrough` can't be added, changed, moved into or out of that period, or deleted, and no change may leave more overtime invoiced than worked. Entries show an overtime badge when no timbank covered them. Low-balance emails are PR 7, and the customer's own view of the work log is PR 6. Not in PR 5: pagination of long work lists.
 
 ### PR 6: Customer contacts + customer portal
 - Invite and remove contacts. Adding a contact needs no password: they just ask for a magic link on `/login`. Emails are sent by SendGrid; locally the email is only logged.
