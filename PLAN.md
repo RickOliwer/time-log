@@ -98,6 +98,7 @@ The work is split into **small PRs that you review one at a time**. This session
 ### PR 8: Deploy
 - Vercel project, the Neon integration with a `dev` branch, env vars (`DATABASE_URL`, `BETTER_AUTH_SECRET`/`URL`, `SENDGRID_API_KEY`, sender), and `db:migrate` against prod.
 - I write the steps; you deploy.
+- Done in PR 8: Vercel's build command is `scripts/vercel-build.ts`. A production build checks the environment (`scripts/deploy-plan.ts`, unit-tested: database addresses, auth secret and https address, SendGrid key, and no test-account variables), builds, then applies the migrations. Previews and local builds only build. The deploy checklist, the env var table, how to write migrations that are safe to deploy, and rolling back are in `docs/deploy.md`.
 
 ## Verification (PR 1)
 1. Run `vp install`, `vp check` (Oxlint + Oxfmt + types) and `vp test run`; all must pass.
