@@ -61,3 +61,4 @@ Read only what's relevant to the task:
 - TypeScript code: `docs/typescript-conventions.md`
 - Tests: `docs/testing.md`
 - Ledger code in src/server: `src/server/AGENTS.md`
+- Migrations or deploying: `docs/deploy.md`

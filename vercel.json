@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "tanstack-start",
-  "buildCommand": "bun run build",
+  "buildCommand": "bun --no-env-file scripts/vercel-build.ts",
   "regions": ["fra1"]
 }
