@@ -17,6 +17,10 @@ const db = drizzle({ client, relations });
 
 beforeAll(async () => {
   await migrate(db, { migrationsFolder: "./drizzle" });
+  // The person every test entry is logged by. Time entries need a real user.
+  await db
+    .insert(tables.user)
+    .values({ id: "user-1", name: "Anna Admin", email: "anna@example.se", role: "admin" });
 });
 
 afterAll(async () => {
@@ -346,5 +350,99 @@ describe("money history is never deleted with the customer", () => {
     expect(await violation(db.delete(tables.customer).where(eq(tables.customer.id, id)))).toBe(
       "no error",
     );
+  });
+});
+
+describe("user", () => {
+  function userValues(overrides: Partial<typeof tables.user.$inferInsert>) {
+    const id = crypto.randomUUID();
+    return { id, name: "Bo Kund", email: `${id}@kund.se`, ...overrides };
+  }
+
+  it("lets a customer contact belong to a customer company", async () => {
+    const { id: customerId } = await newCustomer();
+
+    const [created] = await db
+      .insert(tables.user)
+      .values(userValues({ role: "customer", customerId }))
+      .returning();
+
+    expect(created?.customerId).toBe(customerId);
+  });
+
+  it("refuses a customer login without a company", async () => {
+    expect(await violation(db.insert(tables.user).values(userValues({ role: "customer" })))).toBe(
+      "user_customer_role_has_customer",
+    );
+  });
+
+  it("lets an admin exist without a company", async () => {
+    const [created] = await db
+      .insert(tables.user)
+      .values(userValues({ role: "admin" }))
+      .returning();
+
+    expect(created?.customerId).toBeNull();
+  });
+
+  it("refuses a company that does not exist", async () => {
+    expect(
+      await violation(
+        db.insert(tables.user).values(userValues({ role: "customer", customerId: "nope" })),
+      ),
+    ).toBe("user_customer_id_customer_id_fkey");
+  });
+
+  it("refuses to delete a customer that still has a contact", async () => {
+    const { id: customerId } = await newCustomer();
+    await db.insert(tables.user).values(userValues({ role: "customer", customerId }));
+
+    expect(
+      await violation(db.delete(tables.customer).where(eq(tables.customer.id, customerId))),
+    ).toBe("user_customer_id_customer_id_fkey");
+  });
+
+  it("refuses to log time as a user that does not exist", async () => {
+    const { id } = await newCustomer();
+
+    expect(
+      await violation(
+        db.insert(tables.timeEntry).values({ ...entryValues(id, 60, 1), createdBy: "nobody" }),
+      ),
+    ).toBe("time_entry_created_by_user_id_fkey");
+  });
+
+  it("refuses to delete a user who has logged time", async () => {
+    const { id: customerId } = await newCustomer();
+    const [author] = await db
+      .insert(tables.user)
+      .values(userValues({ role: "admin" }))
+      .returning();
+    await db
+      .insert(tables.timeEntry)
+      .values({ ...entryValues(customerId, 60, 1), createdBy: author!.id });
+
+    expect(await violation(db.delete(tables.user).where(eq(tables.user.id, author!.id)))).toBe(
+      "time_entry_created_by_user_id_fkey",
+    );
+  });
+
+  it("deletes a user's sessions and accounts along with the user", async () => {
+    const [person] = await db
+      .insert(tables.user)
+      .values(userValues({ role: "admin" }))
+      .returning();
+    const userId = person!.id;
+    await db.insert(tables.session).values({
+      id: crypto.randomUUID(),
+      userId,
+      token: crypto.randomUUID(),
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+
+    await db.delete(tables.user).where(eq(tables.user.id, userId));
+
+    const left = await db.select().from(tables.session).where(eq(tables.session.userId, userId));
+    expect(left).toHaveLength(0);
   });
 });

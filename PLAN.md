@@ -21,7 +21,7 @@ The work is split into **small PRs that you review one at a time**. This session
 - **Vite+** (`vp`) with bun: Oxlint + Oxfmt via `vp check`, Vitest via `vp test` (import from `vite-plus/test`)
 - **TanStack Start / Router**, **TanStack Form** for every form, **TanStack Table** for every table, **TanStack Query** only where client fetching is needed
 - **shadcn/ui on Base UI** (`@base-ui/react`, `components.json`), Tailwind 4
-- Drizzle + Neon (`drizzle-orm/neon-http`), Better Auth (invite-only email+password), SendGrid, zod, deployed to Vercel `fra1`
+- Drizzle + Neon (`drizzle-orm/neon-http`), Better Auth (invite-only: magic link for customers, password for admins), SendGrid, zod, deployed to Vercel `fra1`
 - The setup follows `/Users/rc/Desktop/code/work/capace-domains`, which already uses this stack: its `package.json`, `vite.config.ts`, `tsconfig.json`, `components.json` and `vercel.json` are the reference.
 
 ## PR plan
@@ -55,10 +55,11 @@ The work is split into **small PRs that you review one at a time**. This session
 
 ### PR 3: Auth
 - Better Auth with an admin role and a `customer` role, plus `user.customerId`.
-- Invite-only: the reset link doubles as the invite, with DB rate limiting. Same pattern as `capace-domains/src/lib/auth.ts`.
+- Invite-only, DB rate limiting. Customers have no password: they enter their email and get a magic link (valid 15 min, single use). The email links to our own page, where a click signs in, so mail scanners can't use the link up. Only existing, unbanned customer contacts get a link, and the answer is the same for every address.
+- Sessions: customers 6 hours, admins 7 days. Both are fixed from the moment of login (session refresh is off). Admins keep email + password (`/login?metod=losenord`, with reset by email).
 - Routes: `/login`, `/glomt-losenord`, `/aterstall-losenord`.
 - `create-admin` script.
-- Seed script for the dev database only: one admin and one customer contact, with test passwords from `.env.local` (gitignored).
+- Seed script for the dev database only: one admin (with a test password from `.env.local`, gitignored) and one customer contact (no password; e2e reads the magic-link token from the dev database).
 - `bun run e2e:auth`: logs in the seeded users and writes `.auth/admin.json` and `.auth/customer.json`, reused by playwright-cli and Playwright tests (referenced by `docs/testing.md` and the check-ui skill).
 - Guards `requireAdmin()` and `requireCustomer()`. Customer guards always read `customerId` from the session, never from input.
 - Tests: access-control tests.
@@ -74,7 +75,7 @@ The work is split into **small PRs that you review one at a time**. This session
 - The entry list as a TanStack Table, with edit and delete that respect the lock.
 
 ### PR 6: Customer contacts + customer portal
-- Invite and remove contacts. Invites are sent by SendGrid email; locally the email is only logged.
+- Invite and remove contacts. Adding a contact needs no password: they just ask for a magic link on `/login`. Emails are sent by SendGrid; locally the email is only logged.
 - `/` for customers:
   - "Kvar: 12 h av 30 h" with a progress bar
   - banks and work log as TanStack Tables
