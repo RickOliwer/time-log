@@ -23,7 +23,6 @@ every task with a one-line commit message.
 - End every task with a "Proof" section: the commands you ran and their output,
   and for UI changes what you checked in the browser. Couldn't check something?
   Write UNVERIFIED and why.
-- Never weaken, skip or delete a test to make code pass.
 
 ## Use it like a real person
 

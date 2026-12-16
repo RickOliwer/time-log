@@ -1,5 +1,6 @@
 {
   "name": "time-log",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "imports": {
@@ -37,6 +38,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
+    "@tanstack/intent": "^0.5.7",
     "@types/node": "^22.10.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

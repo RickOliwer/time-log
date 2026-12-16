@@ -58,6 +58,8 @@ The work is split into **small PRs that you review one at a time**. This session
 - Invite-only: the reset link doubles as the invite, with DB rate limiting. Same pattern as `capace-domains/src/lib/auth.ts`.
 - Routes: `/login`, `/glomt-losenord`, `/aterstall-losenord`.
 - `create-admin` script.
+- Seed script for the dev database only: one admin and one customer contact, with test passwords from `.env.local` (gitignored).
+- `bun run e2e:auth`: logs in the seeded users and writes `.auth/admin.json` and `.auth/customer.json`, reused by playwright-cli and Playwright tests (referenced by `docs/testing.md` and the check-ui skill).
 - Guards `requireAdmin()` and `requireCustomer()`. Customer guards always read `customerId` from the session, never from input.
 - Tests: access-control tests.
 
