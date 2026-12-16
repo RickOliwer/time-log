@@ -92,6 +92,22 @@ test.describe("signed in as a customer contact", () => {
     expect(after.user.customerId).toBe(before.user.customerId);
   });
 
+  test("has no password, and can't get one by asking for a reset", async ({ request }) => {
+    const headers = { origin: ORIGIN };
+    const attempt = { email: CUSTOMER.email, password: "a-long-enough-password" };
+
+    // A reset link would let them choose a password. None is sent to a customer, but the answer
+    // is the same as for anyone else.
+    const reset = await request.post("/api/auth/request-password-reset", {
+      headers,
+      data: { email: CUSTOMER.email, redirectTo: `${ORIGIN}/aterstall-losenord` },
+    });
+    const signIn = await request.post("/api/auth/sign-in/email", { headers, data: attempt });
+
+    expect(reset.ok()).toBe(true);
+    expect(signIn.status()).toBe(401);
+  });
+
   test("a request from another site is refused, even with their cookies", async ({ request }) => {
     const response = await request.post("/api/auth/update-user", {
       headers: { origin: "https://evil.example" },

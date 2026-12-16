@@ -13,7 +13,9 @@ test.describe("signed out", () => {
 
     await page.goto("/admin");
 
-    await expect(page).toHaveURL(/\/login\?redirect=%2Fadmin$/);
+    // Admins use the password form, so that is where the guard sends them.
+    await expect(page).toHaveURL(/\/login\?.*redirect=%2Fadmin/);
+    await expect(page).toHaveURL(/metod=losenord/);
     await expect(page.getByRole("button", { name: "Logga in" })).toBeVisible();
     await expect(page.getByText("Här kommer kunderna")).toHaveCount(0);
     expect(errors).toEqual([]);
@@ -32,7 +34,7 @@ test.describe("signed out", () => {
     // The 401 from the wrong password shows up as a console error. It is the point of the test.
     const errors = watchBrowserErrors(page, [/status of 401/]);
 
-    await page.goto("/login");
+    await page.goto("/login?metod=losenord");
     const signIn = page.getByRole("button", { name: "Logga in" });
     await expect(signIn).toBeEnabled();
     await page.getByLabel("E-post").fill(ADMIN.email);
@@ -40,12 +42,14 @@ test.describe("signed out", () => {
     await signIn.click();
 
     await expect(page.getByRole("alert")).toHaveText("Fel e-postadress eller lösenord.");
-    await expect(page).toHaveURL(/\/login$/);
+    await expect(page).toHaveURL(/\/login\?metod=losenord$/);
     expect(errors).toEqual([]);
   });
 
-  test("an empty login form says what is missing, without calling the server", async ({ page }) => {
-    await page.goto("/login");
+  test("an empty password form says what is missing, without calling the server", async ({
+    page,
+  }) => {
+    await page.goto("/login?metod=losenord");
     const signIn = page.getByRole("button", { name: "Logga in" });
     await expect(signIn).toBeEnabled();
 

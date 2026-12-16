@@ -45,3 +45,30 @@ ${opts.link}
 ${outro}`,
   };
 }
+
+/** The login link a customer contact asks for. There are no customer passwords. */
+export function magicLinkEmail(opts: {
+  readonly name: string;
+  readonly link: string;
+  readonly validForMinutes: number;
+  readonly sessionHours: number;
+}): EmailContent {
+  const intro =
+    "Använd länken nedan för att logga in på Timbank och se hur många timmar som finns kvar.";
+  const outro = `Länken fungerar i ${opts.validForMinutes} minuter och kan bara användas en gång. Du är sedan inloggad i ${opts.sessionHours} timmar. Om du inte har begärt den här länken kan du bortse från mejlet.`;
+
+  return {
+    subject: "Din inloggningslänk till Timbank",
+    html: `<p>Hej ${escapeHtml(opts.name)},</p>
+<p>${intro}</p>
+<p><a href="${escapeHtml(opts.link)}">Logga in</a></p>
+<p>${outro}</p>`,
+    text: `Hej ${opts.name},
+
+${intro}
+
+${opts.link}
+
+${outro}`,
+  };
+}

@@ -11,10 +11,10 @@ export const ADMIN = {
   home: "/admin",
 } as const;
 
+/** A customer contact has no password: they sign in with a magic link. */
 export const CUSTOMER = {
   role: "customer",
   email: process.env.TEST_CUSTOMER_EMAIL ?? "",
-  password: process.env.TEST_CUSTOMER_PASSWORD ?? "",
   storageState: ".auth/customer.json",
   home: "/portal",
 } as const;

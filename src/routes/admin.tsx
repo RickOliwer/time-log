@@ -9,7 +9,8 @@ export const Route = createFileRoute("/admin")({
   // functions behind the pages check for themselves (requireAdmin).
   beforeLoad: async ({ location }) => {
     const { session } = await getSessionContext();
-    if (!session) throw redirect({ to: "/login", search: { redirect: location.pathname } });
+    if (!session)
+      throw redirect({ to: "/login", search: { redirect: location.pathname, metod: "losenord" } });
     if (session.role !== "admin") throw redirect({ href: homePathFor(session.role) });
     return { session };
   },
@@ -23,7 +24,7 @@ function AdminLayout() {
   const { session } = Route.useRouteContext();
 
   return (
-    <AppShell area="Admin" name={session.name}>
+    <AppShell area="Admin" name={session.name} role={session.role}>
       <Outlet />
     </AppShell>
   );

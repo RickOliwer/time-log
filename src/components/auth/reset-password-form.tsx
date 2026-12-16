@@ -37,7 +37,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
           <AlertTitle>Ditt lösenord är sparat</AlertTitle>
           <AlertDescription>Du kan logga in nu.</AlertDescription>
         </Alert>
-        <Link to="/login" className={buttonVariants({ size: "lg" })}>
+        <Link to="/login" search={{ metod: "losenord" }} className={buttonVariants({ size: "lg" })}>
           Logga in
         </Link>
       </div>

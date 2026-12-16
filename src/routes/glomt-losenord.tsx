@@ -22,6 +22,7 @@ function ForgotPassword() {
       <ForgotPasswordForm />
       <Link
         to="/login"
+        search={{ metod: "losenord" }}
         className="text-muted-foreground text-sm underline-offset-4 hover:underline"
       >
         Tillbaka till inloggningen

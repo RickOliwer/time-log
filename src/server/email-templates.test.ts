@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { escapeHtml, passwordSetupEmail } from "./email-templates.ts";
+import { escapeHtml, magicLinkEmail, passwordSetupEmail } from "./email-templates.ts";
 
 const link = "https://timbank.example/api/auth/reset-password/tok?callbackURL=%2Faterstall";
 
@@ -57,5 +57,32 @@ describe("passwordSetupEmail", () => {
 describe("escapeHtml", () => {
   it("escapes the five characters that matter", () => {
     expect(escapeHtml(`&<>"'`)).toBe("&amp;&lt;&gt;&quot;&#39;");
+  });
+});
+
+describe("magicLinkEmail", () => {
+  const email = magicLinkEmail({
+    name: "Anna <b>",
+    link: "https://timbank.example/logga-in-med-lank?token=a&b=c",
+    validForMinutes: 15,
+    sessionHours: 6,
+  });
+
+  it("is in Swedish and says how long the link and the login last", () => {
+    expect(email.subject).toBe("Din inloggningslänk till Timbank");
+    expect(email.text).toContain("Länken fungerar i 15 minuter och kan bara användas en gång.");
+    expect(email.text).toContain("inloggad i 6 timmar");
+  });
+
+  it("puts the link in both the html and the text version", () => {
+    expect(email.text).toContain("https://timbank.example/logga-in-med-lank?token=a&b=c");
+    expect(email.html).toContain(
+      'href="https://timbank.example/logga-in-med-lank?token=a&amp;b=c"',
+    );
+  });
+
+  it("escapes the name in the html", () => {
+    expect(email.html).toContain("Hej Anna &lt;b&gt;,");
+    expect(email.html).not.toContain("<b>");
   });
 });

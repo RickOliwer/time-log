@@ -13,23 +13,22 @@ import type { Role } from "#/lib/roles.ts";
 export async function createAccount(input: {
   readonly email: string;
   readonly name: string;
-  readonly password: string;
+  /** Required for an admin. A customer contact has none: they sign in with a magic link. */
+  readonly password?: string;
   readonly role: Role;
   /** The customer company, for a customer contact. */
   readonly customerId?: string;
-  /**
-   * True for an invitation: the person has not chosen a password yet, so the account starts as
-   * "invited" until they do. Otherwise whoever sets the password is the person, so it is active.
-   */
-  readonly invited?: boolean;
 }) {
+  if (input.role === "admin" && !input.password) throw new Error("An admin needs a password.");
+
   return auth.api.createUser({
     body: {
       email: input.email.trim().toLowerCase(),
       name: input.name.trim(),
       password: input.password,
       role: input.role,
-      data: { emailVerified: !input.invited, customerId: input.customerId },
+      // The admin who adds the person vouches for the address, so it counts as verified.
+      data: { emailVerified: true, customerId: input.customerId },
     },
   });
 }

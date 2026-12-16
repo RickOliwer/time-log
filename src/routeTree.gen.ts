@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AterstallLosenordRouteImport } from './routes/aterstall-losenord'
 import { Route as GlomtLosenordRouteImport } from './routes/glomt-losenord'
+import { Route as LoggaInMedLankRouteImport } from './routes/logga-in-med-lank'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PortalRouteImport } from './routes/portal'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
@@ -37,6 +38,11 @@ const AterstallLosenordRoute = AterstallLosenordRouteImport.update({
 const GlomtLosenordRoute = GlomtLosenordRouteImport.update({
   id: '/glomt-losenord',
   path: '/glomt-losenord',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoggaInMedLankRoute = LoggaInMedLankRouteImport.update({
+  id: '/logga-in-med-lank',
+  path: '/logga-in-med-lank',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -70,6 +76,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRouteWithChildren
   '/aterstall-losenord': typeof AterstallLosenordRoute
   '/glomt-losenord': typeof GlomtLosenordRoute
+  '/logga-in-med-lank': typeof LoggaInMedLankRoute
   '/login': typeof LoginRoute
   '/portal': typeof PortalRouteWithChildren
   '/admin/': typeof AdminIndexRoute
@@ -80,6 +87,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/aterstall-losenord': typeof AterstallLosenordRoute
   '/glomt-losenord': typeof GlomtLosenordRoute
+  '/logga-in-med-lank': typeof LoggaInMedLankRoute
   '/login': typeof LoginRoute
   '/admin': typeof AdminIndexRoute
   '/portal': typeof PortalIndexRoute
@@ -91,6 +99,7 @@ export interface FileRoutesById {
   '/admin': typeof AdminRouteWithChildren
   '/aterstall-losenord': typeof AterstallLosenordRoute
   '/glomt-losenord': typeof GlomtLosenordRoute
+  '/logga-in-med-lank': typeof LoggaInMedLankRoute
   '/login': typeof LoginRoute
   '/portal': typeof PortalRouteWithChildren
   '/admin/': typeof AdminIndexRoute
@@ -104,6 +113,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/aterstall-losenord'
     | '/glomt-losenord'
+    | '/logga-in-med-lank'
     | '/login'
     | '/portal'
     | '/admin/'
@@ -114,6 +124,7 @@ export interface FileRouteTypes {
     | '/'
     | '/aterstall-losenord'
     | '/glomt-losenord'
+    | '/logga-in-med-lank'
     | '/login'
     | '/admin'
     | '/portal'
@@ -124,6 +135,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/aterstall-losenord'
     | '/glomt-losenord'
+    | '/logga-in-med-lank'
     | '/login'
     | '/portal'
     | '/admin/'
@@ -136,6 +148,7 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRouteWithChildren
   AterstallLosenordRoute: typeof AterstallLosenordRoute
   GlomtLosenordRoute: typeof GlomtLosenordRoute
+  LoggaInMedLankRoute: typeof LoggaInMedLankRoute
   LoginRoute: typeof LoginRoute
   PortalRoute: typeof PortalRouteWithChildren
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -169,6 +182,13 @@ declare module '@tanstack/react-router' {
       path: '/glomt-losenord'
       fullPath: '/glomt-losenord'
       preLoaderRoute: typeof GlomtLosenordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/logga-in-med-lank': {
+      id: '/logga-in-med-lank'
+      path: '/logga-in-med-lank'
+      fullPath: '/logga-in-med-lank'
+      preLoaderRoute: typeof LoggaInMedLankRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -235,6 +255,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   AterstallLosenordRoute: AterstallLosenordRoute,
   GlomtLosenordRoute: GlomtLosenordRoute,
+  LoggaInMedLankRoute: LoggaInMedLankRoute,
   LoginRoute: LoginRoute,
   PortalRoute: PortalRouteWithChildren,
   ApiAuthSplatRoute: ApiAuthSplatRoute,

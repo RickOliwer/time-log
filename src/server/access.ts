@@ -79,3 +79,17 @@ export function requireAccess(session: AppSession | null, access: Access): AppSe
   if (session.role !== "customer" || !session.customerId) throw new AccessError("FORBIDDEN");
   return session;
 }
+
+/**
+ * Whether a login link may be emailed to this person. Only customer contacts sign in that way:
+ * admins use a password. A customer without a company would be refused everywhere anyway, so
+ * they get no link either. Someone we don't know ("undefined") gets nothing.
+ */
+export function canReceiveMagicLink(
+  person:
+    | { readonly role: unknown; readonly banned: boolean | null; readonly customerId: unknown }
+    | undefined,
+): boolean {
+  if (!person) return false;
+  return parseRole(person.role) === "customer" && !person.banned && Boolean(person.customerId);
+}

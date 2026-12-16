@@ -23,7 +23,7 @@ function PortalLayout() {
   const { session } = Route.useRouteContext();
 
   return (
-    <AppShell area="Din timbank" name={session.name}>
+    <AppShell area="Din timbank" name={session.name} role={session.role}>
       <Outlet />
     </AppShell>
   );

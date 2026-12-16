@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { AccessError, requireAccess, toAppSession, type AppSession } from "./access.ts";
+import {
+  AccessError,
+  canReceiveMagicLink,
+  requireAccess,
+  toAppSession,
+  type AppSession,
+} from "./access.ts";
 
 const admin: AppSession = {
   id: "u1",
@@ -104,5 +110,34 @@ describe("requireAccess: customer", () => {
     expect(codeOf(() => requireAccess({ ...customer, customerId: null }, "customer"))).toBe(
       "FORBIDDEN",
     );
+  });
+});
+
+describe("canReceiveMagicLink", () => {
+  const customer = { role: "customer", banned: false, customerId: "c1" };
+
+  it("lets an active customer contact with a company have a link", () => {
+    expect(canReceiveMagicLink(customer)).toBe(true);
+    expect(canReceiveMagicLink({ ...customer, banned: null })).toBe(true);
+  });
+
+  it("gives nothing to an address we don't know", () => {
+    expect(canReceiveMagicLink(undefined)).toBe(false);
+  });
+
+  it("gives nothing to an admin, who uses a password", () => {
+    expect(canReceiveMagicLink({ ...customer, role: "admin" })).toBe(false);
+  });
+
+  it("gives nothing to a banned customer", () => {
+    expect(canReceiveMagicLink({ ...customer, banned: true })).toBe(false);
+  });
+
+  it.each([null, "", undefined])("gives nothing to a customer without a company (%j)", (id) => {
+    expect(canReceiveMagicLink({ ...customer, customerId: id })).toBe(false);
+  });
+
+  it.each([null, undefined, "", "owner"])("gives nothing to the unknown role %j", (role) => {
+    expect(canReceiveMagicLink({ ...customer, role })).toBe(false);
   });
 });

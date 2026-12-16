@@ -11,6 +11,11 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Ange ditt lösenord"),
 });
 
+/** A customer asking for a login link: just their email address. */
+export const magicLinkSchema = z.object({
+  email: z.email("Ange en giltig e-postadress"),
+});
+
 export const forgotPasswordSchema = z.object({
   email: z.email("Ange en giltig e-postadress"),
 });
