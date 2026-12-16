@@ -34,6 +34,20 @@ export async function insertExpiredMagicLink(email: string): Promise<string> {
   return token;
 }
 
+/**
+ * Adds a login link for this address that is valid for 15 minutes, and returns its token. For a
+ * test that is about what happens after signing in, so it does not use up one of the few link
+ * requests allowed per minute. Asking for a link has its own tests.
+ */
+export async function insertValidMagicLink(email: string): Promise<string> {
+  const token = `valid-${crypto.randomUUID()}`;
+  await sql()`insert into verification (id, identifier, value, expires_at, created_at, updated_at)
+    values (${crypto.randomUUID()}, ${PREFIX + token},
+      ${JSON.stringify({ type: "magic-link", email })},
+      now() + interval '15 minutes', now(), now())`;
+  return token;
+}
+
 /** How many hours the newest session of this person lasts from the moment it was created. */
 export async function newestSessionHours(email: string): Promise<number> {
   const rows = await sql()`

@@ -84,6 +84,8 @@ The work is split into **small PRs that you review one at a time**. This session
   - an overtime notice
   - "exkl. moms" next to amounts
 - Tests: a customer can only see their own data and can't reach `/admin`.
+- Done in PR 6: contacts are added and removed on the admin customer page (`Kontaktpersoner`, `/admin/kunder/<id>/kontakter/ny`). Adding one creates a customer login with no password and emails them (logged locally, SendGrid in production) a pointer to the login page; the email holds no login link. Removing one deletes the login, so their session ends at once. The portal lives at `/portal`, where customers land after signing in (not at `/`). `src/server/portal-view.ts` copies exactly the fields a customer may see, and `getPortal` takes no input: the company comes from the session. Customers don't see the hourly rate, the low-balance threshold, admin notes, the organisation number or lock state.
+- Also fixed in PR 6: the password rule on `/admin/create-user` demanded a password for everyone, so no customer contact could be created through the app. A customer may now be created without one, and only when the role is named `customer`.
 
 ### PR 7: Overtime invoicing + low-balance alerts
 - "Markera som fakturerad": creates an `overtime_invoice` row and locks the entries it covers.

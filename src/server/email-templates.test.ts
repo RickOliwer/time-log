@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { escapeHtml, magicLinkEmail, passwordSetupEmail } from "./email-templates.ts";
+import {
+  contactAddedEmail,
+  escapeHtml,
+  magicLinkEmail,
+  passwordSetupEmail,
+} from "./email-templates.ts";
 
 const link = "https://timbank.example/api/auth/reset-password/tok?callbackURL=%2Faterstall";
 
@@ -83,6 +88,32 @@ describe("magicLinkEmail", () => {
 
   it("escapes the name in the html", () => {
     expect(email.html).toContain("Hej Anna &lt;b&gt;,");
+    expect(email.html).not.toContain("<b>");
+  });
+});
+
+describe("contactAddedEmail", () => {
+  const email = contactAddedEmail({
+    name: "Anna <b>",
+    company: "Kund & Co AB",
+    loginUrl: "https://timbank.example/login",
+  });
+
+  it("names the company and says no password is needed", () => {
+    expect(email.subject).toBe("Du har lagts till i Timbank för Kund & Co AB");
+    expect(email.text).toContain("kontaktperson för Kund & Co AB");
+    expect(email.text).toContain("Du behöver inget lösenord");
+  });
+
+  it("links to the login page, and holds no login link of its own", () => {
+    expect(email.text).toContain("https://timbank.example/login");
+    expect(email.html).toContain('href="https://timbank.example/login"');
+    expect(email.text).not.toContain("token=");
+  });
+
+  it("escapes the name and the company in the html version", () => {
+    expect(email.html).toContain("Hej Anna &lt;b&gt;,");
+    expect(email.html).toContain("Kund &amp; Co AB");
     expect(email.html).not.toContain("<b>");
   });
 });
