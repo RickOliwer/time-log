@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   contactAddedEmail,
+  lowBalanceEmail,
   escapeHtml,
   magicLinkEmail,
   passwordSetupEmail,
@@ -114,6 +115,67 @@ describe("contactAddedEmail", () => {
   it("escapes the name and the company in the html version", () => {
     expect(email.html).toContain("Hej Anna &lt;b&gt;,");
     expect(email.html).toContain("Kund &amp; Co AB");
+    expect(email.html).not.toContain("<b>");
+  });
+});
+
+describe("lowBalanceEmail", () => {
+  const base = {
+    name: "Anna <b>",
+    company: "Kund & Co AB",
+    remainingHours: 4,
+    hourlyRateSek: 1250,
+    url: "https://timbank.example/portal",
+  };
+
+  it("tells a customer that the hours are running low, without any price", () => {
+    const email = lowBalanceEmail({ ...base, audience: "customer", kind: "low" });
+
+    expect(email.subject).toBe("Det börjar bli lite kvar i er timbank");
+    expect(email.text).toContain("Ni har 4 timmar kvar");
+    expect(email.text).not.toContain("kr per timme");
+    expect(email.text).toContain("https://timbank.example/portal");
+  });
+
+  it("tells a customer that the hours are used up, and what more work costs ex moms", () => {
+    const email = lowBalanceEmail({ ...base, audience: "customer", kind: "empty" });
+
+    expect(email.subject).toBe("Er timbank är slut");
+    expect(email.text).toContain("faktureras separat, 1250 kr per timme exkl. moms");
+  });
+
+  it("says 1 timme, not 1 timmar", () => {
+    const email = lowBalanceEmail({
+      ...base,
+      remainingHours: 1,
+      audience: "customer",
+      kind: "low",
+    });
+
+    expect(email.text).toContain("Ni har 1 timme kvar");
+  });
+
+  it("names the company for an admin", () => {
+    const low = lowBalanceEmail({ ...base, audience: "admin", kind: "low" });
+    const empty = lowBalanceEmail({ ...base, audience: "admin", kind: "empty" });
+
+    expect(low.subject).toBe("Låg timbank: Kund & Co AB");
+    expect(low.text).toContain("Kund & Co AB har 4 timmar kvar");
+    expect(empty.subject).toBe("Timbanken är slut: Kund & Co AB");
+    expect(empty.text).toContain("Fortsatt arbete blir övertid");
+  });
+
+  it("escapes the name, the company and the link in the html version", () => {
+    const email = lowBalanceEmail({
+      ...base,
+      url: "https://x.example/?a=1&b=2",
+      audience: "admin",
+      kind: "low",
+    });
+
+    expect(email.html).toContain("Hej Anna &lt;b&gt;,");
+    expect(email.html).toContain("Kund &amp; Co AB har");
+    expect(email.html).toContain('href="https://x.example/?a=1&amp;b=2"');
     expect(email.html).not.toContain("<b>");
   });
 });

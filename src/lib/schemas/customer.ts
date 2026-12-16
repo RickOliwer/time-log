@@ -52,6 +52,7 @@ export const customerSchema = z.object({
     max: 1_000,
     tooSmall: "Gränsen kan inte vara negativ",
   }),
+  alertContacts: z.boolean(),
 });
 
 export const timebankSchema = z.object({

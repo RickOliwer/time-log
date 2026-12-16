@@ -17,6 +17,8 @@ const EMPTY: CustomerFormValues = {
   orgNr: "",
   hourlyRateSek: "1250",
   lowBalanceThresholdHours: "5",
+  // Customers are never emailed unless they have asked for it.
+  alertContacts: false,
 };
 
 function NewCustomer() {

@@ -5,6 +5,7 @@ import { ContactTable } from "#/components/customers/contact-table.tsx";
 import { CustomerForm } from "#/components/customers/customer-form.tsx";
 import { CustomerNotFound } from "#/components/customers/customer-not-found.tsx";
 import { CustomerStatusBadge } from "#/components/customers/customer-status-badge.tsx";
+import { InvoiceTable } from "#/components/customers/invoice-table.tsx";
 import { TimebankTable } from "#/components/customers/timebank-table.tsx";
 import { TimeEntryTable } from "#/components/customers/time-entry-table.tsx";
 import { buttonVariants } from "#/components/ui/button.tsx";
@@ -13,15 +14,17 @@ import { formatHours, formatSek } from "#/lib/format.ts";
 import type { CustomerFormValues } from "#/lib/schemas/customer.ts";
 import { listContactsFn } from "#/server/contacts.fn.ts";
 import { getCustomer, updateCustomerFn } from "#/server/customers.fn.ts";
+import { listInvoicesFn } from "#/server/invoices.fn.ts";
 
 export const Route = createFileRoute("/admin/kunder/$customerId/")({
   loader: async ({ params }) => {
     const data = { customerId: params.customerId };
-    const [detail, { contacts }] = await Promise.all([
+    const [detail, { contacts }, { invoices }] = await Promise.all([
       getCustomer({ data }),
       listContactsFn({ data }),
+      listInvoicesFn({ data }),
     ]);
-    return { ...detail, contacts };
+    return { ...detail, contacts, invoices };
   },
   notFoundComponent: CustomerNotFound,
   head: ({ loaderData }) => ({
@@ -33,7 +36,7 @@ export const Route = createFileRoute("/admin/kunder/$customerId/")({
 function CustomerPage() {
   const detail = Route.useLoaderData();
   const router = useRouter();
-  const { customer, summary, timebanks, entries, contacts } = detail;
+  const { customer, summary, timebanks, entries, contacts, invoices } = detail;
 
   async function save(values: CustomerFormValues): Promise<string | undefined> {
     const result = await updateCustomerFn({ data: { customerId: customer.id, ...values } });
@@ -98,6 +101,22 @@ function CustomerPage() {
 
       <Card>
         <CardHeader className="flex-row items-center justify-between gap-4">
+          <CardTitle className="text-xl">Fakturerad övertid</CardTitle>
+          <Link
+            to="/admin/kunder/$customerId/fakturor/ny"
+            params={{ customerId: customer.id }}
+            className={buttonVariants({ size: "sm" })}
+          >
+            Fakturera övertid
+          </Link>
+        </CardHeader>
+        <CardContent>
+          <InvoiceTable customerId={customer.id} invoices={invoices} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex-row items-center justify-between gap-4">
           <CardTitle className="text-xl">Kontaktpersoner</CardTitle>
           <Link
             to="/admin/kunder/$customerId/kontakter/ny"
@@ -123,6 +142,7 @@ function CustomerPage() {
               orgNr: customer.orgNr ?? "",
               hourlyRateSek: String(customer.hourlyRateSek),
               lowBalanceThresholdHours: String(customer.lowBalanceThresholdHours),
+              alertContacts: customer.alertContacts,
             }}
             submitLabel="Spara"
             showSaved

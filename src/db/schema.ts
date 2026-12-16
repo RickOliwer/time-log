@@ -1,5 +1,15 @@
 import { sql } from "drizzle-orm";
-import { check, date, index, integer, pgTable, text, timestamp, unique } from "drizzle-orm/pg-core";
+import {
+  boolean,
+  check,
+  date,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+} from "drizzle-orm/pg-core";
 
 import { ALERT_KINDS } from "#/lib/alert-kinds.ts";
 import { user } from "./auth-schema.ts";
@@ -35,6 +45,11 @@ export const customer = pgTable(
     hourlyRateSek: integer("hourly_rate_sek").notNull().default(1250),
     /** An alert goes out when the hours left fall to this many or fewer. */
     lowBalanceThresholdHours: integer("low_balance_threshold_hours").notNull().default(5),
+    /**
+     * Whether the customer's contacts get the low-balance emails too. Off unless the customer has
+     * asked for them: the admins are always told, customers only by choice.
+     */
+    alertContacts: boolean("alert_contacts").notNull().default(false),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: createdAt(),
   },

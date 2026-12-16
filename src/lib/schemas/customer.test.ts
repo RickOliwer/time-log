@@ -7,6 +7,7 @@ const validCustomer = {
   orgNr: "556677-8899",
   hourlyRateSek: "1250",
   lowBalanceThresholdHours: "5",
+  alertContacts: false,
 };
 const validBank = {
   hours: "30",
@@ -25,12 +26,25 @@ function messages(result: {
 }
 
 describe("customerSchema", () => {
+  it("keeps the alert switch as it is, and needs a real yes or no", () => {
+    expect(customerSchema.parse({ ...validCustomer, alertContacts: true }).alertContacts).toBe(
+      true,
+    );
+    expect(customerSchema.safeParse({ ...validCustomer, alertContacts: undefined }).success).toBe(
+      false,
+    );
+    expect(customerSchema.safeParse({ ...validCustomer, alertContacts: "true" }).success).toBe(
+      false,
+    );
+  });
+
   it("turns the typed text into numbers", () => {
     expect(customerSchema.parse(validCustomer)).toEqual({
       name: "Acme AB",
       orgNr: "556677-8899",
       hourlyRateSek: 1250,
       lowBalanceThresholdHours: 5,
+      alertContacts: false,
     });
   });
 

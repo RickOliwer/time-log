@@ -10,6 +10,7 @@ const detail: CustomerDetail = {
     orgNr: "556677-8899",
     hourlyRateSek: 1337,
     lowBalanceThresholdHours: 7,
+    alertContacts: true,
   },
   summary: {
     id: "cust-secret-id",
@@ -82,6 +83,7 @@ describe("toPortalView", () => {
       "intern anteckning",
       "locked",
       "invoicedThrough",
+      "alertContacts",
     ]) {
       expect(text, secret).not.toContain(secret);
     }

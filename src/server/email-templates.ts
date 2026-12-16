@@ -1,3 +1,5 @@
+import type { AlertKind } from "#/lib/alert-kinds.ts";
+
 /** Plain data for an email. The transport (SendGrid) is separate, so templates are easy to test. */
 export interface EmailContent {
   readonly subject: string;
@@ -99,5 +101,56 @@ ${intro}
 ${how}
 
 ${opts.loginUrl}`,
+  };
+}
+
+function hoursText(hours: number): string {
+  return `${hours} ${hours === 1 ? "timme" : "timmar"}`;
+}
+
+/**
+ * The low-balance email, in two wordings: one for the customer's contacts and one for the admins.
+ * "low" says the hours are running low, "empty" that they have run out and what further work costs.
+ */
+export function lowBalanceEmail(opts: {
+  readonly audience: "customer" | "admin";
+  readonly kind: AlertKind;
+  readonly name: string;
+  readonly company: string;
+  readonly remainingHours: number;
+  readonly hourlyRateSek: number;
+  readonly url: string;
+}): EmailContent {
+  const customer = opts.audience === "customer";
+  const empty = opts.kind === "empty";
+
+  const subject = customer
+    ? empty
+      ? "Er timbank är slut"
+      : "Det börjar bli lite kvar i er timbank"
+    : empty
+      ? `Timbanken är slut: ${opts.company}`
+      : `Låg timbank: ${opts.company}`;
+
+  const intro = customer
+    ? empty
+      ? `Er timbank hos oss är slut. Arbete som utförs nu faktureras separat, ${opts.hourlyRateSek} kr per timme exkl. moms. Hör av dig om ni vill köpa en ny timbank.`
+      : `Ni har ${hoursText(opts.remainingHours)} kvar i er timbank hos oss. Hör av dig i god tid om ni vill köpa en ny timbank.`
+    : empty
+      ? `${opts.company} har inga timmar kvar. Fortsatt arbete blir övertid.`
+      : `${opts.company} har ${hoursText(opts.remainingHours)} kvar i timbanken.`;
+
+  const linkText = customer ? "Se ert saldo" : "Öppna kunden";
+
+  return {
+    subject,
+    html: `<p>Hej ${escapeHtml(opts.name)},</p>
+<p>${escapeHtml(intro)}</p>
+<p><a href="${escapeHtml(opts.url)}">${linkText}</a></p>`,
+    text: `Hej ${opts.name},
+
+${intro}
+
+${opts.url}`,
   };
 }
