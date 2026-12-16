@@ -20,6 +20,8 @@
     "db:studio": "drizzle-kit studio",
     "auth:generate": "bun scripts/generate-auth-schema.ts",
     "auth:create-admin": "vpx scripts/create-admin.ts",
+    "prod:migrate": "bun scripts/production.ts migrate",
+    "prod:create-admin": "bun scripts/production.ts create-admin",
     "db:seed:test": "vpx scripts/seed-test-users.ts",
     "e2e:auth": "FORCE_LOGIN=1 playwright test --project=auth-setup"
   },
