@@ -14,7 +14,7 @@ import * as schema from "#/db/schema.ts";
 import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
-  passwordPolicyError,
+  adminPasswordProblem,
 } from "#/lib/auth-policy.ts";
 import { sendEmail } from "#/server/email.ts";
 import {
@@ -35,12 +35,6 @@ const customerRole = accessControl.newRole({ user: [], session: [] });
 
 /** How long an invite or password reset link works. */
 const PASSWORD_LINK_VALID_HOURS = 24;
-
-/** Admin endpoints that set a password, and the body field that holds it. */
-const ADMIN_PASSWORD_FIELDS: Readonly<Record<string, string>> = {
-  "/admin/create-user": "password",
-  "/admin/set-user-password": "newPassword",
-};
 
 /**
  * Login. Only people we invite can sign in: there is no public sign-up.
@@ -140,11 +134,7 @@ export const auth = betterAuth({
   hooks: {
     // The admin plugin sets passwords without applying `minPasswordLength`, so apply it here.
     before: createAuthMiddleware(async (ctx) => {
-      const field = ADMIN_PASSWORD_FIELDS[ctx.path];
-      if (!field) return;
-
-      const body = (ctx.body ?? {}) as Record<string, unknown>;
-      const problem = passwordPolicyError(body[field]);
+      const problem = adminPasswordProblem(ctx.path, ctx.body);
       if (problem) throw new APIError("BAD_REQUEST", { message: problem });
     }),
   },

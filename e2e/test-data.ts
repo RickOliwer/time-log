@@ -87,10 +87,60 @@ export async function addInvoiceRow(
       ${invoicedThrough})`;
 }
 
+/** The company a signed-in test user belongs to. */
+export async function companyOfUser(email: string): Promise<string> {
+  const rows = await sql()`select customer_id from "user" where email = ${email}`;
+  const id = (rows[0] as { customer_id?: string | null } | undefined)?.customer_id;
+  if (!id) throw new Error(`${email} has no company. Run bun run db:seed:test.`);
+  return id;
+}
+
+/** Empties a company of banks, work and invoices, for a test that sets up exactly what it needs. */
+export async function clearCompanyData(customerId: string): Promise<void> {
+  const db = sql();
+  await db`delete from low_balance_alert where customer_id = ${customerId}`;
+  await db`delete from overtime_invoice where customer_id = ${customerId}`;
+  await db`delete from time_entry where customer_id = ${customerId}`;
+  await db`delete from timebank where customer_id = ${customerId}`;
+}
+
+/** What is stored for a contact: their role, company, and whether they have a password. */
+export async function contactRecord(email: string) {
+  const rows = await sql()`select u.id, u.role, u.customer_id, u.email_verified,
+      exists (select 1 from account a where a.user_id = u.id and a.provider_id = 'credential') as has_password
+    from "user" u where u.email = ${email}`;
+  const row = rows[0] as
+    | {
+        id: string;
+        role: string;
+        customer_id: string | null;
+        email_verified: boolean;
+        has_password: boolean;
+      }
+    | undefined;
+  return row
+    ? {
+        id: row.id,
+        role: row.role,
+        customerId: row.customer_id,
+        emailVerified: row.email_verified,
+        hasPassword: row.has_password,
+      }
+    : undefined;
+}
+
+/** Adds a contact straight in the database, for a test that is not about adding one. */
+export async function addContactRow(customerId: string, name: string, email: string) {
+  await sql()`insert into "user" (id, name, email, email_verified, role, customer_id)
+    values (${crypto.randomUUID()}, ${name}, ${email}, true, 'customer', ${customerId})`;
+}
+
 /** Removes the customers whose name starts with `prefix`, and what hangs on them, children first. */
 export async function deleteCustomersStartingWith(prefix: string): Promise<void> {
   const like = `${prefix}%`;
   const db = sql();
+  // A contact belongs to a company by id only. Their sessions and accounts go with them.
+  await db`delete from "user" where role = 'customer' and customer_id in (select id from customer where name like ${like})`;
   await db`delete from low_balance_alert where customer_id in (select id from customer where name like ${like})`;
   await db`delete from overtime_invoice where customer_id in (select id from customer where name like ${like})`;
   await db`delete from time_entry where customer_id in (select id from customer where name like ${like})`;

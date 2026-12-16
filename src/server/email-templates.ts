@@ -72,3 +72,32 @@ ${opts.link}
 ${outro}`,
   };
 }
+
+/**
+ * Tells a new contact they can sign in. It holds no login link: they ask for one themselves, so a
+ * forwarded or scanned email can't sign anyone in.
+ */
+export function contactAddedEmail(opts: {
+  readonly name: string;
+  readonly company: string;
+  readonly loginUrl: string;
+}): EmailContent {
+  const intro = `Du har lagts till som kontaktperson för ${opts.company} i Timbank. Där kan du se hur många timmar som finns kvar i er timbank och vad tiden har gått till.`;
+  const how =
+    "Du behöver inget lösenord. Ange din e-postadress på inloggningssidan, så skickar vi en inloggningslänk.";
+
+  return {
+    subject: `Du har lagts till i Timbank för ${opts.company}`,
+    html: `<p>Hej ${escapeHtml(opts.name)},</p>
+<p>${escapeHtml(intro)}</p>
+<p>${how}</p>
+<p><a href="${escapeHtml(opts.loginUrl)}">Gå till inloggningen</a></p>`,
+    text: `Hej ${opts.name},
+
+${intro}
+
+${how}
+
+${opts.loginUrl}`,
+  };
+}

@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 
 import { BackToCustomers } from "#/components/customers/back-link.tsx";
+import { ContactTable } from "#/components/customers/contact-table.tsx";
 import { CustomerForm } from "#/components/customers/customer-form.tsx";
 import { CustomerNotFound } from "#/components/customers/customer-not-found.tsx";
 import { CustomerStatusBadge } from "#/components/customers/customer-status-badge.tsx";
@@ -10,10 +11,18 @@ import { buttonVariants } from "#/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
 import { formatHours, formatSek } from "#/lib/format.ts";
 import type { CustomerFormValues } from "#/lib/schemas/customer.ts";
+import { listContactsFn } from "#/server/contacts.fn.ts";
 import { getCustomer, updateCustomerFn } from "#/server/customers.fn.ts";
 
 export const Route = createFileRoute("/admin/kunder/$customerId/")({
-  loader: ({ params }) => getCustomer({ data: { customerId: params.customerId } }),
+  loader: async ({ params }) => {
+    const data = { customerId: params.customerId };
+    const [detail, { contacts }] = await Promise.all([
+      getCustomer({ data }),
+      listContactsFn({ data }),
+    ]);
+    return { ...detail, contacts };
+  },
   notFoundComponent: CustomerNotFound,
   head: ({ loaderData }) => ({
     meta: [{ title: `${loaderData?.customer.name ?? "Kund"} · Timbank` }],
@@ -24,7 +33,7 @@ export const Route = createFileRoute("/admin/kunder/$customerId/")({
 function CustomerPage() {
   const detail = Route.useLoaderData();
   const router = useRouter();
-  const { customer, summary, timebanks, entries } = detail;
+  const { customer, summary, timebanks, entries, contacts } = detail;
 
   async function save(values: CustomerFormValues): Promise<string | undefined> {
     const result = await updateCustomerFn({ data: { customerId: customer.id, ...values } });
@@ -84,6 +93,22 @@ function CustomerPage() {
         </CardHeader>
         <CardContent>
           <TimeEntryTable customerId={customer.id} entries={entries} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex-row items-center justify-between gap-4">
+          <CardTitle className="text-xl">Kontaktpersoner</CardTitle>
+          <Link
+            to="/admin/kunder/$customerId/kontakter/ny"
+            params={{ customerId: customer.id }}
+            className={buttonVariants({ size: "sm" })}
+          >
+            Lägg till kontakt
+          </Link>
+        </CardHeader>
+        <CardContent>
+          <ContactTable customerId={customer.id} contacts={contacts} />
         </CardContent>
       </Card>
 
