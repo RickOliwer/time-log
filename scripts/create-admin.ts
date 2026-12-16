@@ -9,13 +9,17 @@
  * An existing account is never changed. It uses the database in .env.local.
  */
 import { config } from "dotenv";
-import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 
 import { passwordPolicyError } from "#/lib/auth-policy.ts";
 
+import { ask, askHidden as readHidden, fail } from "./prompt.ts";
+
 config({ path: ".env.local", quiet: true });
+
+const askHidden = (question: string) =>
+  readHidden(question, "No terminal for the password prompt. Set ADMIN_PASSWORD instead.");
 
 // `bun run auth:create-admin -- --email ...` passes the `--` on to the script. Drop it.
 const argv = process.argv.slice(2);
@@ -25,50 +29,6 @@ const { values: args } = parseArgs({
   args: argv,
   options: { email: { type: "string" }, name: { type: "string" } },
 });
-
-function fail(message: string): never {
-  console.error(message);
-  process.exit(1);
-}
-
-async function ask(question: string): Promise<string> {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
-  try {
-    return (await rl.question(question)).trim();
-  } finally {
-    rl.close();
-  }
-}
-
-/** Reads a line from the terminal without showing what is typed. */
-function askHidden(question: string): Promise<string> {
-  if (!process.stdin.isTTY)
-    fail("No terminal for the password prompt. Set ADMIN_PASSWORD instead.");
-
-  process.stdout.write(question);
-  const stdin = process.stdin;
-  stdin.setRawMode(true);
-  stdin.resume();
-  stdin.setEncoding("utf8");
-
-  return new Promise((resolve) => {
-    let typed = "";
-    stdin.on("data", function onKey(chunk: string) {
-      for (const key of chunk) {
-        if (key === "\r" || key === "\n") {
-          stdin.setRawMode(false);
-          stdin.pause();
-          stdin.off("data", onKey);
-          process.stdout.write("\n");
-          return resolve(typed);
-        }
-        if (key === "\u0003") process.exit(130); // Ctrl+C
-        if (key === "\u007f") typed = typed.slice(0, -1); // Backspace
-        else typed += key;
-      }
-    });
-  });
-}
 
 const email = z.email().safeParse(args.email ?? (await ask("Email: ")));
 if (!email.success) fail("That is not a valid email address.");
