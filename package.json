@@ -9,7 +9,11 @@
     "dev": "vp dev --port 3000",
     "generate-routes": "vp build",
     "build": "vp build",
-    "preview": "vp preview"
+    "preview": "vp preview",
+    "verify": "vp check && vp test run",
+    "e2e": "playwright test",
+    "ready": "bun run verify && bun run e2e && vp build",
+    "clean:checks": "rm -rf .screenshots .playwright-cli test-results playwright-report"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
@@ -32,6 +36,7 @@
     "zod": "^4.3.6"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@types/node": "^22.10.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

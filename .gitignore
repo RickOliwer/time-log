@@ -14,3 +14,11 @@ __unconfig*
 
 # Vercel CLI project link and local build output
 .vercel
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
+
+# Playwright: screenshots, saved logins, test output
+.screenshots/
+.auth/
+test-results/
+playwright-report/
