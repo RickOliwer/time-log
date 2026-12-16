@@ -142,6 +142,7 @@ function CustomerPage() {
               orgNr: customer.orgNr ?? "",
               hourlyRateSek: String(customer.hourlyRateSek),
               lowBalanceThresholdHours: String(customer.lowBalanceThresholdHours),
+              alertContacts: customer.alertContacts,
             }}
             submitLabel="Spara"
             showSaved

@@ -109,6 +109,12 @@ export async function alertRecords(customerId: string) {
   return rows.map((row) => ({ kind: row.kind as string, timebankId: row.timebank_id as string }));
 }
 
+/** Whether a customer's contacts get the low-balance emails (the switch on the customer page). */
+export async function alertsContacts(customerId: string): Promise<boolean | undefined> {
+  const rows = await sql()`select alert_contacts from customer where id = ${customerId}`;
+  return (rows[0] as { alert_contacts?: boolean } | undefined)?.alert_contacts;
+}
+
 /** The company a signed-in test user belongs to. */
 export async function companyOfUser(email: string): Promise<string> {
   const rows = await sql()`select customer_id from "user" where email = ${email}`;

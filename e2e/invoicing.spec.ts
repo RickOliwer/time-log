@@ -7,6 +7,7 @@ import {
   addInvoiceRow,
   addWorkRow,
   alertRecords,
+  alertsContacts,
   createCustomerRow,
   invoiceRecords,
   testNames,
@@ -297,6 +298,46 @@ test.describe("low-balance alerts", () => {
     await log.click();
     await expect(page).toHaveURL(new RegExp(`/admin/kunder/${customerId}$`));
   }
+
+  test("customers are never emailed by default: the switch is off for a new customer, and can be turned on and off", async ({
+    page,
+  }) => {
+    const errors = watchBrowserErrors(page);
+    const name = uniqueName("Växel");
+
+    await page.goto("/admin/kunder/ny");
+    const create = await readyButton(page, "Skapa kund");
+    await page.getByLabel("Namn").fill(name);
+    const toggle = page.getByRole("switch", {
+      name: "Skicka saldovarningar till kundens kontakter",
+    });
+    await expect(toggle).not.toBeChecked();
+    await create.click();
+
+    await expect(page.getByRole("heading", { name })).toBeVisible();
+    const customerId = page.url().split("/").at(-1) ?? "";
+    expect(await alertsContacts(customerId)).toBe(false);
+
+    // The customer asks for alerts: turn it on.
+    await readyButton(page, "Spara");
+    await expect(toggle).not.toBeChecked();
+    await toggle.click();
+    await expect(toggle).toBeChecked();
+    await page.getByRole("button", { name: "Spara" }).click();
+    await expect(page.getByText("Sparat.")).toBeVisible();
+    expect(await alertsContacts(customerId)).toBe(true);
+
+    await page.reload();
+    await readyButton(page, "Spara");
+    await expect(toggle).toBeChecked();
+
+    // And off again.
+    await toggle.click();
+    await page.getByRole("button", { name: "Spara" }).click();
+    await expect(page.getByText("Sparat.")).toBeVisible();
+    expect(await alertsContacts(customerId)).toBe(false);
+    expect(errors).toEqual([]);
+  });
 
   test("'low' is recorded when the hours cross the limit, 'empty' when they run out, each once", async ({
     page,

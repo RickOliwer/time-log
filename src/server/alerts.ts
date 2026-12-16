@@ -1,6 +1,7 @@
 /**
- * Low-balance alerts: after work is logged or changed, tell the admins and the customer's contacts
- * if the hours just ran low or ran out. Which alert is due is decided by the ledger's
+ * Low-balance alerts: after work is logged or changed, tell the admins if the hours just ran low
+ * or ran out. The customer's contacts are told too, but only when the customer has asked for it
+ * (the `alertContacts` switch, off by default). Which alert is due is decided by the ledger's
  * `alertsToSend`, and who gets which email by `lowBalanceMessages`, both pure.
  *
  * Each kind is sent once per timbank: a row in `low_balance_alert` is written first, and only a
@@ -87,6 +88,7 @@ export async function sendAlertsAfterChange(
       portalUrl: new URL("/portal", context.origin).toString(),
       admins,
       contacts,
+      alertContacts: loaded.customer.alertContacts,
     });
 
     for (const message of messages) {

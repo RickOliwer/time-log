@@ -69,6 +69,8 @@ export interface CustomerDetail {
     readonly orgNr: string | null;
     readonly hourlyRateSek: number;
     readonly lowBalanceThresholdHours: number;
+    /** Whether the contacts get the low-balance emails. */
+    readonly alertContacts: boolean;
   };
   readonly summary: CustomerSummary;
   /** Oldest first, the order the hours are used in. */
@@ -170,6 +172,7 @@ export async function getCustomerDetail(customerId: string): Promise<CustomerDet
       orgNr: row.orgNr,
       hourlyRateSek: row.hourlyRateSek,
       lowBalanceThresholdHours: row.lowBalanceThresholdHours,
+      alertContacts: row.alertContacts,
     },
     summary: summarizeCustomer({
       id: row.id,

@@ -13,7 +13,8 @@ export interface OutgoingEmail {
 
 /**
  * Who gets which email when alerts are due: every admin gets the admin wording with a link to the
- * customer, every contact gets the customer wording with a link to the portal. One email per
+ * customer. The customer's contacts get the customer wording with a link to the portal, but only
+ * when the customer has asked for alerts (`alertContacts`): by default customers get nothing. One email per
  * address and kind, even if an address is listed twice. Pure: sending is somewhere else, so this
  * is tested without sending anything.
  */
@@ -26,7 +27,11 @@ export function lowBalanceMessages(input: {
   readonly portalUrl: string;
   readonly admins: readonly Recipient[];
   readonly contacts: readonly Recipient[];
+  /** The customer's switch. Off means the contacts are never emailed. */
+  readonly alertContacts: boolean;
 }): OutgoingEmail[] {
+  const contacts = input.alertContacts ? input.contacts : [];
+
   const common = {
     company: input.company,
     remainingHours: input.remainingHours,
@@ -39,7 +44,7 @@ export function lowBalanceMessages(input: {
 
     for (const [audience, people, url] of [
       ["admin", input.admins, input.adminUrl],
-      ["customer", input.contacts, input.portalUrl],
+      ["customer", contacts, input.portalUrl],
     ] as const) {
       for (const person of people) {
         const key = person.email.trim().toLowerCase();

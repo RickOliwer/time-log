@@ -2,6 +2,7 @@ import { useForm, useSelector } from "@tanstack/react-form";
 
 import { FormError } from "#/components/form/form-error.tsx";
 import { SubmitButton } from "#/components/form/submit-button.tsx";
+import { SwitchField } from "#/components/form/switch-field.tsx";
 import { TextField } from "#/components/form/text-field.tsx";
 import { Alert, AlertDescription } from "#/components/ui/alert.tsx";
 import { FieldGroup } from "#/components/ui/field.tsx";
@@ -73,6 +74,15 @@ export function CustomerForm({
               label="Varna när det är så här få timmar kvar"
               inputMode="numeric"
               description="Antal timmar. Kunden räknas som ”Låg” när det är så många kvar eller färre."
+            />
+          )}
+        </form.Field>
+        <form.Field name="alertContacts">
+          {(field) => (
+            <SwitchField
+              field={field}
+              label="Skicka saldovarningar till kundens kontakter"
+              description="Av som standard. Slå på bara om kunden vill ha e-post när timmarna börjar ta slut och när de är slut. Du får alltid varningarna själv."
             />
           )}
         </form.Field>

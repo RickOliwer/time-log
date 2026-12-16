@@ -13,9 +13,26 @@ const base = {
     { name: "Anna", email: "anna@kund.test" },
     { name: "Bo", email: "bo@kund.test" },
   ],
+  // The tests below are for a customer who asked for alerts. The default, off, is tested first.
+  alertContacts: true,
 };
 
 describe("lowBalanceMessages", () => {
+  it("never emails the customer's contacts unless the customer asked for alerts", () => {
+    for (const kind of ["low", "empty"] as const) {
+      const messages = lowBalanceMessages({ ...base, kinds: [kind], alertContacts: false });
+
+      expect(messages.map((message) => message.to)).toEqual(["rick@admin.test"]);
+      expect(messages[0]?.content.text).not.toContain("https://t.example/portal");
+    }
+  });
+
+  it("sends nothing at all when the switch is off and there are no admins", () => {
+    expect(
+      lowBalanceMessages({ ...base, kinds: ["low"], admins: [], alertContacts: false }),
+    ).toEqual([]);
+  });
+
   it("sends nothing when no alert is due", () => {
     expect(lowBalanceMessages({ ...base, kinds: [] })).toEqual([]);
   });
