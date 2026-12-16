@@ -13,7 +13,7 @@ test.describe("signed in as an admin", () => {
 
     await page.goto("/admin");
 
-    await expect(page.getByRole("heading", { name: "Admin" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Kunder" })).toBeVisible();
     await expect(page.getByText("Testadmin")).toBeVisible();
     await expect(page.getByRole("button", { name: "Logga ut" })).toBeVisible();
     expect(errors).toEqual([]);

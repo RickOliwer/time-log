@@ -1,0 +1,94 @@
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+
+import { BackToCustomers } from "#/components/customers/back-link.tsx";
+import { CustomerForm } from "#/components/customers/customer-form.tsx";
+import { CustomerNotFound } from "#/components/customers/customer-not-found.tsx";
+import { CustomerStatusBadge } from "#/components/customers/customer-status-badge.tsx";
+import { TimebankTable } from "#/components/customers/timebank-table.tsx";
+import { buttonVariants } from "#/components/ui/button.tsx";
+import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
+import { formatHours, formatSek } from "#/lib/format.ts";
+import type { CustomerFormValues } from "#/lib/schemas/customer.ts";
+import { getCustomer, updateCustomerFn } from "#/server/customers.fn.ts";
+
+export const Route = createFileRoute("/admin/kunder/$customerId/")({
+  loader: ({ params }) => getCustomer({ data: { customerId: params.customerId } }),
+  notFoundComponent: CustomerNotFound,
+  head: ({ loaderData }) => ({
+    meta: [{ title: `${loaderData?.customer.name ?? "Kund"} · Timbank` }],
+  }),
+  component: CustomerPage,
+});
+
+function CustomerPage() {
+  const detail = Route.useLoaderData();
+  const router = useRouter();
+  const { customer, summary, timebanks } = detail;
+
+  async function save(values: CustomerFormValues): Promise<string | undefined> {
+    const result = await updateCustomerFn({ data: { customerId: customer.id, ...values } });
+    return result.ok ? undefined : result.message;
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <BackToCustomers />
+
+      <div className="flex flex-col gap-2">
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-semibold">{customer.name}</h1>
+          <CustomerStatusBadge status={summary.status} />
+        </div>
+        <p className="text-muted-foreground">
+          {summary.status === "none"
+            ? "Ingen timbank ännu."
+            : summary.status === "error"
+              ? "Uppgifterna stämmer inte. Kontrollera timbankerna."
+              : `Kvar: ${formatHours(summary.remainingHours)} av ${formatHours(summary.purchasedHours)}`}
+        </p>
+        {summary.uninvoicedOvertimeHours > 0 && (
+          <p className="text-destructive">
+            Ofakturerad övertid: {formatHours(summary.uninvoicedOvertimeHours)} (
+            {formatSek(summary.uninvoicedOvertimeSek)} exkl. moms)
+          </p>
+        )}
+      </div>
+
+      <Card>
+        <CardHeader className="flex-row items-center justify-between gap-4">
+          <CardTitle className="text-xl">Timbanker</CardTitle>
+          <Link
+            to="/admin/kunder/$customerId/timbanker/ny"
+            params={{ customerId: customer.id }}
+            className={buttonVariants({ size: "sm" })}
+          >
+            Lägg till timbank
+          </Link>
+        </CardHeader>
+        <CardContent>
+          <TimebankTable customerId={customer.id} timebanks={timebanks} />
+        </CardContent>
+      </Card>
+
+      <Card className="max-w-xl">
+        <CardHeader>
+          <CardTitle className="text-xl">Kunduppgifter</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CustomerForm
+            defaultValues={{
+              name: customer.name,
+              orgNr: customer.orgNr ?? "",
+              hourlyRateSek: String(customer.hourlyRateSek),
+              lowBalanceThresholdHours: String(customer.lowBalanceThresholdHours),
+            }}
+            submitLabel="Spara"
+            showSaved
+            save={save}
+            onSaved={() => router.invalidate()}
+          />
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

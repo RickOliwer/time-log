@@ -1,0 +1,78 @@
+/**
+ * The admin's server functions for customers and timbanks. Each one starts with `requireAdmin()`:
+ * a route guard only decides which page to show, but a server function can be called directly.
+ * Input is validated with the same zod schemas the forms use.
+ */
+import { notFound } from "@tanstack/react-router";
+import { createServerFn } from "@tanstack/react-start";
+
+import {
+  addTimebankSchema,
+  customerIdSchema,
+  customerSchema,
+  deleteTimebankSchema,
+  updateCustomerSchema,
+  updateTimebankSchema,
+} from "#/lib/schemas/customer.ts";
+import {
+  addTimebank,
+  createCustomer,
+  deleteTimebank,
+  getCustomerDetail,
+  listCustomerSummaries,
+  updateCustomer,
+  updateTimebank,
+} from "./customers.ts";
+import { requireAdmin } from "./session.ts";
+
+export const listCustomers = createServerFn({ method: "GET" }).handler(async () => {
+  await requireAdmin();
+  return { customers: await listCustomerSummaries() };
+});
+
+export const getCustomer = createServerFn({ method: "GET" })
+  .validator(customerIdSchema)
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const detail = await getCustomerDetail(data.customerId);
+    if (!detail) throw notFound();
+    return detail;
+  });
+
+export const createCustomerFn = createServerFn({ method: "POST" })
+  .validator(customerSchema)
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    return createCustomer(data);
+  });
+
+export const updateCustomerFn = createServerFn({ method: "POST" })
+  .validator(updateCustomerSchema)
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const { customerId, ...values } = data;
+    return updateCustomer(customerId, values);
+  });
+
+export const addTimebankFn = createServerFn({ method: "POST" })
+  .validator(addTimebankSchema)
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const { customerId, ...values } = data;
+    return addTimebank(customerId, values);
+  });
+
+export const updateTimebankFn = createServerFn({ method: "POST" })
+  .validator(updateTimebankSchema)
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const { customerId, timebankId, ...values } = data;
+    return updateTimebank(customerId, timebankId, values);
+  });
+
+export const deleteTimebankFn = createServerFn({ method: "POST" })
+  .validator(deleteTimebankSchema)
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    return deleteTimebank(data.customerId, data.timebankId);
+  });

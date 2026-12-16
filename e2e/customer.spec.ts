@@ -33,7 +33,7 @@ test.describe("signed in as a customer contact", () => {
 
     await expect(page).toHaveURL(/\/portal$/);
     await expect(page.getByRole("heading", { name: "Din timbank" })).toBeVisible();
-    await expect(page.getByText("Här kommer kunderna")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Kunder" })).toHaveCount(0);
   });
 
   test("can't reach the admin area by a deeper address either", async ({ page }) => {
@@ -52,6 +52,20 @@ test.describe("signed in as a customer contact", () => {
     await page.goto("/login?redirect=%2Fadmin%2Fkunder");
 
     await expect(page).toHaveURL(/\/portal$/);
+  });
+
+  test("can't open any admin page, including customers and timbanks", async ({ page }) => {
+    for (const path of [
+      "/admin/kunder/ny",
+      "/admin/kunder/some-customer",
+      "/admin/kunder/some-customer/timbanker/ny",
+      "/admin/kunder/some-customer/timbanker/some-bank",
+    ]) {
+      await page.goto(path);
+
+      await expect(page, path).toHaveURL(/\/portal$/);
+      await expect(page.getByRole("heading", { name: "Din timbank" })).toBeVisible();
+    }
   });
 
   test("is turned away by the admin API", async ({ request }) => {
