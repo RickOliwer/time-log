@@ -63,9 +63,15 @@ test.describe("the customer portal", () => {
 
     const first = page.getByRole("row", { name: /Felsökning av betalflödet/ });
     await expect(first).toContainText("2026-02-01");
-    await expect(first).toContainText("3 h 10 min");
     await expect(first).toContainText("4 h");
-    await expect(page.getByRole("row", { name: /Möte om nästa steg/ })).toContainText("45 min");
+    const meeting = page.getByRole("row", { name: /Möte om nästa steg/ });
+    await expect(meeting).toContainText("1 h");
+    // Customers see the hours they pay for, never the real time worked (3 h 10 min, 45 min).
+    const work = page
+      .getByRole("table")
+      .filter({ has: page.getByRole("columnheader", { name: "Utfört arbete" }) });
+    await expect(work.getByRole("columnheader")).toHaveText(["Datum", "Utfört arbete", "Timmar"]);
+    await expect(page.getByText(/\d+ min\b/)).toHaveCount(0);
 
     const bank = page.getByRole("row", { name: /2026-01-01/ });
     await expect(bank).toContainText("25 h av 30 h");

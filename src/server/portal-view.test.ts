@@ -64,7 +64,6 @@ describe("toPortalView", () => {
         {
           id: "e1",
           workDate: "2026-02-01",
-          minutesWorked: 190,
           billedHours: 4,
           description: "Felsökning",
           overtimeHours: 2,
@@ -84,6 +83,9 @@ describe("toPortalView", () => {
       "locked",
       "invoicedThrough",
       "alertContacts",
+      // The real time worked: customers only see the billed hours.
+      "minutesWorked",
+      "190",
     ]) {
       expect(text, secret).not.toContain(secret);
     }

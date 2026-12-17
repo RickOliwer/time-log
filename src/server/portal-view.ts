@@ -29,7 +29,7 @@ export interface PortalView {
   readonly entries: readonly {
     readonly id: string;
     readonly workDate: string;
-    readonly minutesWorked: number;
+    /** The hours billed. The real time worked is never shown to a customer. */
     readonly billedHours: number;
     readonly description: string;
     readonly overtimeHours: number;
@@ -56,7 +56,6 @@ export function toPortalView(detail: CustomerDetail): PortalView {
     entries: detail.entries.map((entry) => ({
       id: entry.id,
       workDate: entry.workDate,
-      minutesWorked: entry.minutesWorked,
       billedHours: entry.billedHours,
       description: entry.description,
       overtimeHours: entry.overtimeHours,
