@@ -155,11 +155,10 @@ test.describe("a customer's contacts", () => {
     const contactPage = await contactContext.newPage();
     await openMagicLink(contactPage, await insertValidMagicLink(email));
     await expect(contactPage).toHaveURL(/\/portal$/);
-    await expect(contactPage.getByText("Kvar: 6 h av 10 h")).toBeVisible();
-    // The contact sees the hours billed (3 h 10 min is 4 h), never the real time worked.
+    // Exactly the time worked is drawn: 3 h 10 min off 10 h.
+    await expect(contactPage.getByText("Kvar: 6 h 50 min av 10 h")).toBeVisible();
     const work = contactPage.getByRole("row", { name: /Hela vägen-arbete/ });
-    await expect(work).toContainText("4 h");
-    await expect(work).not.toContainText("min");
+    await expect(work).toContainText("3 h 10 min");
 
     // The admin removes them. Their next request is turned away.
     await readyButton(page, "Spara");

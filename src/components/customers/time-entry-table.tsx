@@ -19,7 +19,6 @@ import {
   TableRow,
 } from "#/components/ui/table.tsx";
 import { formatDuration } from "#/lib/duration.ts";
-import { formatHours } from "#/lib/format.ts";
 import type { TimeEntryRow } from "#/server/customers.ts";
 
 const column = createColumnHelper<TimeEntryRow>();
@@ -36,17 +35,16 @@ export function TimeEntryTable({
   const columns = useMemo(
     () => [
       column.accessor("workDate", { header: "Datum" }),
+      // The exact time worked is what is drawn from the timbanks.
       column.accessor("minutesWorked", {
         header: "Tid",
-        cell: ({ getValue }) => formatDuration(getValue()),
-      }),
-      column.accessor("billedHours", {
-        header: "Debiteras",
         cell: ({ row }) => (
           <div className="flex items-center gap-2">
-            {formatHours(row.original.billedHours)}
-            {row.original.overtimeHours > 0 && (
-              <Badge variant="destructive">{formatHours(row.original.overtimeHours)} övertid</Badge>
+            {formatDuration(row.original.minutesWorked)}
+            {row.original.overtimeMinutes > 0 && (
+              <Badge variant="destructive">
+                {formatDuration(row.original.overtimeMinutes)} övertid
+              </Badge>
             )}
           </div>
         ),

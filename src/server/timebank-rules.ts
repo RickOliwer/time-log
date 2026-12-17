@@ -18,6 +18,7 @@ import {
   type OvertimeInvoice,
   type WorkEntry,
 } from "./ledger.ts";
+import { formatDuration } from "#/lib/duration.ts";
 
 export type RuleResult = { readonly ok: true } | { readonly ok: false; readonly message: string };
 
@@ -88,8 +89,10 @@ export function checkDeleteBank(
   if (isLocked(existing.purchasedAt, ledger.invoices)) return refuse(LOCKED_BANK_MESSAGE);
 
   const usage = allocate(ledger.banks, ledger.entries).banks.find((bank) => bank.bankId === bankId);
-  if (usage && usage.usedHours > 0) {
-    return refuse(`Timbanken har använts (${usage.usedHours} h) och kan inte tas bort.`);
+  if (usage && usage.usedMinutes > 0) {
+    return refuse(
+      `Timbanken har använts (${formatDuration(usage.usedMinutes)}) och kan inte tas bort.`,
+    );
   }
   if (options.hasAlerts) {
     return refuse("Timbanken har skickat varningar och kan inte tas bort.");

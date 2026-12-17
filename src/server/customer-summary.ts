@@ -4,8 +4,8 @@ import { balance, type Bank, type OvertimeInvoice, type WorkEntry } from "./ledg
  * What the admin sees for a customer at a glance. In order of importance:
  * - error:    the data doesn't add up (more overtime invoiced than worked).
  * - overtime: overtime has been worked that is not invoiced yet.
- * - empty:    all hours are used.
- * - low:      the hours left are at or below the customer's threshold.
+ * - empty:    all the time is used.
+ * - low:      the time left is at or below the customer's threshold (whole hours).
  * - none:     the customer has no timbank.
  * - ok:       otherwise.
  */
@@ -16,9 +16,9 @@ export interface CustomerSummary {
   readonly name: string;
   readonly orgNr: string | null;
   readonly status: CustomerStatus;
-  readonly purchasedHours: number;
-  readonly remainingHours: number;
-  readonly uninvoicedOvertimeHours: number;
+  readonly purchasedMinutes: number;
+  readonly remainingMinutes: number;
+  readonly uninvoicedOvertimeMinutes: number;
   /** SEK ex moms. */
   readonly uninvoicedOvertimeSek: number;
 }
@@ -41,13 +41,13 @@ export function summarizeCustomer(input: {
       ...identity,
       status: statusOf({
         hasBanks: input.banks.length > 0,
-        remainingHours: result.remainingHours,
-        uninvoicedOvertimeHours: result.uninvoicedOvertimeHours,
+        remainingMinutes: result.remainingMinutes,
+        uninvoicedOvertimeMinutes: result.uninvoicedOvertimeMinutes,
         thresholdHours: input.lowBalanceThresholdHours,
       }),
-      purchasedHours: result.purchasedHours,
-      remainingHours: result.remainingHours,
-      uninvoicedOvertimeHours: result.uninvoicedOvertimeHours,
+      purchasedMinutes: result.purchasedMinutes,
+      remainingMinutes: result.remainingMinutes,
+      uninvoicedOvertimeMinutes: result.uninvoicedOvertimeMinutes,
       uninvoicedOvertimeSek: result.uninvoicedOvertimeSek,
     };
   } catch (error) {
@@ -56,9 +56,9 @@ export function summarizeCustomer(input: {
     return {
       ...identity,
       status: "error",
-      purchasedHours: 0,
-      remainingHours: 0,
-      uninvoicedOvertimeHours: 0,
+      purchasedMinutes: 0,
+      remainingMinutes: 0,
+      uninvoicedOvertimeMinutes: 0,
       uninvoicedOvertimeSek: 0,
     };
   }
@@ -66,13 +66,13 @@ export function summarizeCustomer(input: {
 
 export function statusOf(input: {
   readonly hasBanks: boolean;
-  readonly remainingHours: number;
-  readonly uninvoicedOvertimeHours: number;
+  readonly remainingMinutes: number;
+  readonly uninvoicedOvertimeMinutes: number;
   readonly thresholdHours: number;
 }): CustomerStatus {
-  if (input.uninvoicedOvertimeHours > 0) return "overtime";
+  if (input.uninvoicedOvertimeMinutes > 0) return "overtime";
   if (!input.hasBanks) return "none";
-  if (input.remainingHours === 0) return "empty";
-  if (input.remainingHours <= input.thresholdHours) return "low";
+  if (input.remainingMinutes === 0) return "empty";
+  if (input.remainingMinutes <= input.thresholdHours * 60) return "low";
   return "ok";
 }

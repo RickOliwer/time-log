@@ -21,7 +21,7 @@ export interface OutgoingEmail {
 export function lowBalanceMessages(input: {
   readonly kinds: readonly AlertKind[];
   readonly company: string;
-  readonly remainingHours: number;
+  readonly remainingMinutes: number;
   readonly hourlyRateSek: number;
   readonly adminUrl: string;
   readonly portalUrl: string;
@@ -34,7 +34,7 @@ export function lowBalanceMessages(input: {
 
   const common = {
     company: input.company,
-    remainingHours: input.remainingHours,
+    remainingMinutes: input.remainingMinutes,
     hourlyRateSek: input.hourlyRateSek,
   };
 

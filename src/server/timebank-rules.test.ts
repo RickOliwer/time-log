@@ -10,10 +10,11 @@ import {
 } from "./timebank-rules.ts";
 
 const bank = (id: string, hours: number, purchasedAt: string): Bank => ({ id, hours, purchasedAt });
-const entry = (id: string, workDate: string, billedHours: number): WorkEntry => ({
+/** Work of whole hours; the ledger counts it in minutes. */
+const entry = (id: string, workDate: string, hours: number): WorkEntry => ({
   id,
   workDate,
-  billedHours,
+  minutesWorked: hours * 60,
 });
 
 function ledger(parts: Partial<CustomerLedger> = {}): CustomerLedger {
@@ -28,7 +29,7 @@ function message(result: RuleResult): string {
 const invoicedOvertime: CustomerLedger = ledger({
   banks: [bank("jan", 1, "2026-01-01")],
   entries: [entry("e1", "2026-01-10", 2)],
-  invoices: [{ hours: 1, invoicedThrough: "2026-01-31" } satisfies OvertimeInvoice],
+  invoices: [{ minutes: 60, invoicedThrough: "2026-01-31" } satisfies OvertimeInvoice],
 });
 
 describe("checkAddBank", () => {
@@ -61,8 +62,8 @@ describe("checkAddBank", () => {
     const twoInvoices = ledger({
       ...invoicedOvertime,
       invoices: [
-        { hours: 1, invoicedThrough: "2026-01-31" },
-        { hours: 0 + 1, invoicedThrough: "2026-03-31" },
+        { minutes: 60, invoicedThrough: "2026-01-31" },
+        { minutes: 60, invoicedThrough: "2026-03-31" },
       ],
       entries: [entry("e1", "2026-01-10", 2), entry("e2", "2026-03-10", 1)],
       banks: [bank("jan", 1, "2026-01-01")],
@@ -118,7 +119,7 @@ describe("checkEditBank", () => {
     const ledgerWithTwoBanks = ledger({
       banks: [bank("a", 10, "2026-03-01"), bank("b", 5, "2026-03-01")],
       entries: [entry("e1", "2026-04-01", 16)],
-      invoices: [{ hours: 1, invoicedThrough: "2026-02-28" }],
+      invoices: [{ minutes: 60, invoicedThrough: "2026-02-28" }],
     });
 
     // 16 h of work against 15 h of banks is 1 h overtime. Raising bank "a" to 11 h removes it,
@@ -150,6 +151,17 @@ describe("checkDeleteBank", () => {
 
     expect(message(checkDeleteBank(used, "a", { hasAlerts: false }))).toBe(
       "Timbanken har använts (1 h) och kan inte tas bort.",
+    );
+  });
+
+  it("refuses a bank that has paid for even one minute, and says exactly how much", () => {
+    const used = ledger({
+      banks: [bank("a", 30, "2026-03-01")],
+      entries: [{ id: "e1", workDate: "2026-03-05", minutesWorked: 70 }],
+    });
+
+    expect(message(checkDeleteBank(used, "a", { hasAlerts: false }))).toBe(
+      "Timbanken har använts (1 h 10 min) och kan inte tas bort.",
     );
   });
 

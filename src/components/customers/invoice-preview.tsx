@@ -14,7 +14,8 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table.tsx";
-import { formatHours, formatSek } from "#/lib/format.ts";
+import { formatDuration } from "#/lib/duration.ts";
+import { formatSek } from "#/lib/format.ts";
 import type { InvoicePlan, OvertimeLine } from "#/server/invoicing.ts";
 
 const column = createColumnHelper<OvertimeLine>();
@@ -28,9 +29,9 @@ function Lines({ lines }: { lines: readonly OvertimeLine[] }) {
         header: "Beskrivning",
         cell: ({ getValue }) => <span className="whitespace-pre-wrap">{getValue()}</span>,
       }),
-      column.accessor("overtimeHours", {
+      column.accessor("overtimeMinutes", {
         header: "Övertid",
-        cell: ({ getValue }) => formatHours(getValue()),
+        cell: ({ getValue }) => formatDuration(getValue()),
       }),
     ],
     [],
@@ -83,8 +84,8 @@ export function InvoicePreview({ plan }: { plan: InvoicePlan | { ok: false; mess
   return (
     <div className="flex flex-col gap-3">
       <p role="status" className="font-medium">
-        {formatHours(plan.hours)} × {formatSek(plan.rateSek)} = {formatSek(plan.amountSek)} exkl.
-        moms
+        {formatDuration(plan.minutes)} × {formatSek(plan.rateSek)} = {formatSek(plan.amountSek)}{" "}
+        exkl. moms
       </p>
       <Lines lines={plan.lines} />
     </div>

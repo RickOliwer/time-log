@@ -1,5 +1,5 @@
 /**
- * Low-balance alerts: after work is logged or changed, tell the admins if the hours just ran low
+ * Low-balance alerts: after work is logged or changed, tell the admins if the time just ran low
  * or ran out. The customer's contacts are told too, but only when the customer has asked for it
  * (the `alertContacts` switch, off by default). Which alert is due is decided by the ledger's
  * `alertsToSend`, and who gets which email by `lowBalanceMessages`, both pure.
@@ -26,10 +26,10 @@ export interface AlertContext {
   readonly notify: (send: Promise<void>) => void;
 }
 
-/** Hours left, or null when the data doesn't add up (then no alert is sent on a guess). */
-export function remainingHoursOf(ledger: CustomerLedger): number | null {
+/** Minutes left, or null when the data doesn't add up (then no alert is sent on a guess). */
+export function remainingMinutesOf(ledger: CustomerLedger): number | null {
   try {
-    return balance(ledger).remainingHours;
+    return balance(ledger).remainingMinutes;
   } catch {
     return null;
   }
@@ -46,7 +46,7 @@ export async function sendAlertsAfterChange(
     const loaded = await loadLedger(customerId);
     if (!loaded) return;
 
-    const remainingAfter = remainingHoursOf(loaded.ledger);
+    const remainingAfter = remainingMinutesOf(loaded.ledger);
     // Alerts belong to the newest timbank: buying a new one starts the counting again.
     const newestBank = loaded.bankRows.at(-1);
     if (remainingAfter === null || !newestBank) return;
@@ -57,8 +57,8 @@ export async function sendAlertsAfterChange(
       .where(eq(lowBalanceAlert.timebankId, newestBank.id));
 
     const due = alertsToSend({
-      remainingBefore,
-      remainingAfter,
+      remainingMinutesBefore: remainingBefore,
+      remainingMinutesAfter: remainingAfter,
       thresholdHours: loaded.customer.lowBalanceThresholdHours,
       alreadySent: alreadySent.map((row) => row.kind),
     });
@@ -82,7 +82,7 @@ export async function sendAlertsAfterChange(
     const messages = lowBalanceMessages({
       kinds: claimed.map((row) => row.kind),
       company: loaded.customer.name,
-      remainingHours: remainingAfter,
+      remainingMinutes: remainingAfter,
       hourlyRateSek: loaded.customer.hourlyRateSek,
       adminUrl: new URL(`/admin/kunder/${customerId}`, context.origin).toString(),
       portalUrl: new URL("/portal", context.origin).toString(),

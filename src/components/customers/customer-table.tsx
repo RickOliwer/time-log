@@ -16,7 +16,8 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table.tsx";
-import { formatHours, formatSek } from "#/lib/format.ts";
+import { formatDuration } from "#/lib/duration.ts";
+import { formatSek } from "#/lib/format.ts";
 import type { CustomerSummary } from "#/server/customer-summary.ts";
 
 const column = createColumnHelper<CustomerSummary>();
@@ -45,7 +46,7 @@ const columns = [
     cell: ({ row }) =>
       row.original.status === "none" || row.original.status === "error"
         ? "–"
-        : `${formatHours(row.original.remainingHours)} av ${formatHours(row.original.purchasedHours)}`,
+        : `${formatDuration(row.original.remainingMinutes)} av ${formatDuration(row.original.purchasedMinutes)}`,
   }),
   column.accessor("status", {
     header: "Status",
@@ -55,8 +56,8 @@ const columns = [
     id: "overtime",
     header: "Ofakturerad övertid",
     cell: ({ row }) =>
-      row.original.uninvoicedOvertimeHours > 0
-        ? `${formatHours(row.original.uninvoicedOvertimeHours)} · ${formatSek(row.original.uninvoicedOvertimeSek)} exkl. moms`
+      row.original.uninvoicedOvertimeMinutes > 0
+        ? `${formatDuration(row.original.uninvoicedOvertimeMinutes)} · ${formatSek(row.original.uninvoicedOvertimeSek)} exkl. moms`
         : "–",
   }),
 ];

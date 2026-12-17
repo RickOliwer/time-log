@@ -50,20 +50,20 @@ export async function addBankRow(
 }
 
 /**
- * One piece of work. By default it is whole hours of minutes. Pass `minutes` for something like
- * 190 minutes: `billedHours` must then be the rounded-up hours, which the database checks.
+ * One piece of work of whole hours. Pass `minutes` instead for something like 190 minutes; the
+ * hours are then ignored.
  */
 export async function addWorkRow(
   customerId: string,
   workDate: string,
-  billedHours: number,
+  hours: number,
   options: { minutes?: number; description?: string } = {},
 ): Promise<string> {
   const id = crypto.randomUUID();
   await sql()`insert into time_entry
-      (id, customer_id, work_date, minutes_worked, billed_hours, description, created_by)
-    select ${id}, ${customerId}, ${workDate}, ${options.minutes ?? billedHours * 60},
-      ${billedHours}, ${options.description ?? "e2e"}, id
+      (id, customer_id, work_date, minutes_worked, description, created_by)
+    select ${id}, ${customerId}, ${workDate}, ${options.minutes ?? hours * 60},
+      ${options.description ?? "e2e"}, id
     from "user" where email = ${ADMIN.email}`;
   return id;
 }
@@ -75,6 +75,7 @@ export async function whoLoggedWork(description: string): Promise<string | undef
   return (rows[0] as { email?: string } | undefined)?.email;
 }
 
+/** An invoice for whole hours of overtime. */
 export async function addInvoiceRow(
   customerId: string,
   hours: number,
@@ -82,19 +83,19 @@ export async function addInvoiceRow(
   rateSek = 1250,
 ): Promise<void> {
   await sql()`insert into overtime_invoice
-      (id, customer_id, hours, rate_sek, amount_sek, invoiced_through)
-    values (${crypto.randomUUID()}, ${customerId}, ${hours}, ${rateSek}, ${hours * rateSek},
+      (id, customer_id, minutes, rate_sek, amount_sek, invoiced_through)
+    values (${crypto.randomUUID()}, ${customerId}, ${hours * 60}, ${rateSek}, ${hours * rateSek},
       ${invoicedThrough})`;
 }
 
 /** The invoices recorded for a customer, oldest first. */
 export async function invoiceRecords(customerId: string) {
   const rows =
-    await sql()`select id, hours, rate_sek, amount_sek, invoice_ref, invoiced_through::text as invoiced_through
+    await sql()`select id, minutes, rate_sek, amount_sek, invoice_ref, invoiced_through::text as invoiced_through
     from overtime_invoice where customer_id = ${customerId} order by invoiced_through`;
   return rows.map((row) => ({
     id: row.id as string,
-    hours: row.hours as number,
+    minutes: row.minutes as number,
     rateSek: row.rate_sek as number,
     amountSek: row.amount_sek as number,
     invoiceRef: row.invoice_ref as string | null,

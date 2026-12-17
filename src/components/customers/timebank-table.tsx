@@ -18,6 +18,7 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table.tsx";
+import { formatDuration } from "#/lib/duration.ts";
 import { formatHours, formatSek } from "#/lib/format.ts";
 import type { TimebankRow } from "#/server/customers.ts";
 
@@ -43,7 +44,7 @@ export function TimebankTable({
         id: "left",
         header: "Kvar",
         cell: ({ row }) =>
-          `${formatHours(row.original.remainingHours)} av ${formatHours(row.original.hours)}`,
+          `${formatDuration(row.original.remainingMinutes)} av ${formatHours(row.original.hours)}`,
       }),
       column.accessor("priceSek", {
         header: "Pris",
@@ -59,7 +60,7 @@ export function TimebankTable({
         cell: ({ row }) =>
           row.original.locked ? (
             <Badge variant="outline">Fakturerad period</Badge>
-          ) : row.original.usedHours > 0 ? (
+          ) : row.original.usedMinutes > 0 ? (
             <Badge variant="secondary">Använd</Badge>
           ) : (
             "–"
@@ -80,7 +81,7 @@ export function TimebankTable({
               >
                 Ändra
               </Link>
-              {bank.usedHours === 0 && (
+              {bank.usedMinutes === 0 && (
                 <DeleteTimebankButton customerId={customerId} timebank={bank} />
               )}
             </div>

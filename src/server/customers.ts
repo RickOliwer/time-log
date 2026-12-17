@@ -43,8 +43,8 @@ export interface TimebankRow {
   readonly priceSek: number;
   readonly purchasedAt: string;
   readonly note: string | null;
-  readonly usedHours: number;
-  readonly remainingHours: number;
+  readonly usedMinutes: number;
+  readonly remainingMinutes: number;
   /** Bought in a period that has been invoiced, so it can no longer be changed. */
   readonly locked: boolean;
 }
@@ -52,12 +52,11 @@ export interface TimebankRow {
 export interface TimeEntryRow {
   readonly id: string;
   readonly workDate: string;
+  /** The exact time worked, which is also what is drawn from the timbanks. */
   readonly minutesWorked: number;
-  /** Every started hour, as the database enforces it. */
-  readonly billedHours: number;
   readonly description: string;
-  /** How many of the billed hours no timbank covered. */
-  readonly overtimeHours: number;
+  /** How many of the minutes no timbank covered. */
+  readonly overtimeMinutes: number;
   /** Worked in a period that has been invoiced, so it can no longer be changed. */
   readonly locked: boolean;
 }
@@ -80,6 +79,21 @@ export interface CustomerDetail {
   readonly invoicedThrough: string | null;
 }
 
+/**
+ * The overtime minutes an invoice covers. Invoices from before overtime was billed by the minute
+ * got their minutes from the migration; only one written by the old code in the moment it was
+ * being replaced can still lack them, and it has whole hours instead. Goes away with the
+ * `hours` column.
+ */
+export function invoiceMinutes(row: {
+  readonly minutes: number | null;
+  readonly hours: number | null;
+}): number {
+  if (row.minutes !== null) return row.minutes;
+  if (row.hours !== null) return row.hours * 60;
+  throw new Error("An overtime invoice has neither minutes nor hours");
+}
+
 /** One customer's ledger input, or null if there is no such customer. */
 export async function loadLedger(customerId: string) {
   const [row] = await db.select().from(customer).where(eq(customer.id, customerId));
@@ -98,7 +112,11 @@ export async function loadLedger(customerId: string) {
       // Created order, so work on the same date is spent in the order it was logged.
       .orderBy(asc(timeEntry.createdAt)),
     db
-      .select({ hours: overtimeInvoice.hours, invoicedThrough: overtimeInvoice.invoicedThrough })
+      .select({
+        minutes: overtimeInvoice.minutes,
+        hours: overtimeInvoice.hours,
+        invoicedThrough: overtimeInvoice.invoicedThrough,
+      })
       .from(overtimeInvoice)
       .where(eq(overtimeInvoice.customerId, customerId)),
   ]);
@@ -113,9 +131,12 @@ export async function loadLedger(customerId: string) {
     entries: entryRows.map((entry): WorkEntry => ({
       id: entry.id,
       workDate: entry.workDate,
-      billedHours: entry.billedHours,
+      minutesWorked: entry.minutesWorked,
     })),
-    invoices: invoiceRows satisfies OvertimeInvoice[],
+    invoices: invoiceRows.map((invoice): OvertimeInvoice => ({
+      minutes: invoiceMinutes(invoice),
+      invoicedThrough: invoice.invoicedThrough,
+    })),
     hourlyRateSek: row.hourlyRateSek,
   };
   return { customer: row, bankRows, entryRows, ledger };
@@ -131,12 +152,13 @@ export async function listCustomerSummaries(): Promise<readonly CustomerSummary[
         id: timeEntry.id,
         customerId: timeEntry.customerId,
         workDate: timeEntry.workDate,
-        billedHours: timeEntry.billedHours,
+        minutesWorked: timeEntry.minutesWorked,
       })
       .from(timeEntry),
     db
       .select({
         customerId: overtimeInvoice.customerId,
+        minutes: overtimeInvoice.minutes,
         hours: overtimeInvoice.hours,
         invoicedThrough: overtimeInvoice.invoicedThrough,
       })
@@ -152,7 +174,12 @@ export async function listCustomerSummaries(): Promise<readonly CustomerSummary[
       lowBalanceThresholdHours: row.lowBalanceThresholdHours,
       banks: banks.filter((bank) => bank.customerId === row.id),
       entries: entries.filter((entry) => entry.customerId === row.id),
-      invoices: invoices.filter((invoice) => invoice.customerId === row.id),
+      invoices: invoices
+        .filter((invoice) => invoice.customerId === row.id)
+        .map((invoice) => ({
+          minutes: invoiceMinutes(invoice),
+          invoicedThrough: invoice.invoicedThrough,
+        })),
     }),
   );
 }
@@ -189,8 +216,8 @@ export async function getCustomerDetail(customerId: string): Promise<CustomerDet
         priceSek: bank.priceSek,
         purchasedAt: bank.purchasedAt,
         note: bank.note,
-        usedHours: used?.usedHours ?? 0,
-        remainingHours: used?.remainingHours ?? bank.hours,
+        usedMinutes: used?.usedMinutes ?? 0,
+        remainingMinutes: used?.remainingMinutes ?? bank.hours * 60,
         locked: isLocked(bank.purchasedAt, ledger.invoices),
       };
     }),
@@ -199,10 +226,9 @@ export async function getCustomerDetail(customerId: string): Promise<CustomerDet
         id: entry.id,
         workDate: entry.workDate,
         minutesWorked: entry.minutesWorked,
-        billedHours: entry.billedHours,
         description: entry.description,
-        overtimeHours:
-          allocation.entries.find((allocated) => allocated.entryId === entry.id)?.overtimeHours ??
+        overtimeMinutes:
+          allocation.entries.find((allocated) => allocated.entryId === entry.id)?.overtimeMinutes ??
           0,
         locked: isLocked(entry.workDate, ledger.invoices),
       }))

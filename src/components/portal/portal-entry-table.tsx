@@ -17,7 +17,7 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table.tsx";
-import { formatHours } from "#/lib/format.ts";
+import { formatDuration } from "#/lib/duration.ts";
 import type { PortalView } from "#/server/portal-view.ts";
 
 type Entry = PortalView["entries"][number];
@@ -37,14 +37,16 @@ export function PortalEntryTable({ entries }: { entries: PortalView["entries"] }
         header: "Utfört arbete",
         cell: ({ getValue }) => <span className="whitespace-pre-wrap">{getValue()}</span>,
       }),
-      // The hours the customer pays for. The real time worked is never shown to a customer.
-      column.accessor("billedHours", {
-        header: "Timmar",
+      // The exact time worked, which is what is drawn from the timbank.
+      column.accessor("minutesWorked", {
+        header: "Tid",
         cell: ({ row }) => (
           <div className="flex flex-wrap items-center gap-2">
-            {formatHours(row.original.billedHours)}
-            {row.original.overtimeHours > 0 && (
-              <Badge variant="destructive">{formatHours(row.original.overtimeHours)} övertid</Badge>
+            {formatDuration(row.original.minutesWorked)}
+            {row.original.overtimeMinutes > 0 && (
+              <Badge variant="destructive">
+                {formatDuration(row.original.overtimeMinutes)} övertid
+              </Badge>
             )}
           </div>
         ),

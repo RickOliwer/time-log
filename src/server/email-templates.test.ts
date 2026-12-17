@@ -123,7 +123,7 @@ describe("lowBalanceEmail", () => {
   const base = {
     name: "Anna <b>",
     company: "Kund & Co AB",
-    remainingHours: 4,
+    remainingMinutes: 4 * 60,
     hourlyRateSek: 1250,
     url: "https://timbank.example/portal",
   };
@@ -147,12 +147,23 @@ describe("lowBalanceEmail", () => {
   it("says 1 timme, not 1 timmar", () => {
     const email = lowBalanceEmail({
       ...base,
-      remainingHours: 1,
+      remainingMinutes: 60,
       audience: "customer",
       kind: "low",
     });
 
     expect(email.text).toContain("Ni har 1 timme kvar");
+  });
+
+  it.each([
+    [4 * 60 + 30, "Ni har 4 timmar och 30 minuter kvar"],
+    [60 + 1, "Ni har 1 timme och 1 minut kvar"],
+    [45, "Ni har 45 minuter kvar"],
+    [1, "Ni har 1 minut kvar"],
+  ])("says exactly how much is left: %i minutes", (remainingMinutes, expected) => {
+    const email = lowBalanceEmail({ ...base, remainingMinutes, audience: "customer", kind: "low" });
+
+    expect(email.text).toContain(expected);
   });
 
   it("names the company for an admin", () => {

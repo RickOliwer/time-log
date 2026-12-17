@@ -4,10 +4,11 @@ import type { WorkEntry } from "./ledger.ts";
 import { checkAddEntry, checkDeleteEntry, checkEditEntry } from "./time-entry-rules.ts";
 import type { CustomerLedger, RuleResult } from "./timebank-rules.ts";
 
-const entry = (id: string, workDate: string, billedHours: number): WorkEntry => ({
+/** Work of whole hours; the ledger counts it in minutes. */
+const entry = (id: string, workDate: string, hours: number): WorkEntry => ({
   id,
   workDate,
-  billedHours,
+  minutesWorked: hours * 60,
 });
 
 function ledger(parts: Partial<CustomerLedger> = {}): CustomerLedger {
@@ -28,34 +29,34 @@ function message(result: RuleResult): string {
 const invoiced: CustomerLedger = ledger({
   banks: [{ id: "jan", hours: 1, purchasedAt: "2026-01-01" }],
   entries: [entry("old", "2026-01-10", 2), entry("new", "2026-02-10", 1)],
-  invoices: [{ hours: 1, invoicedThrough: "2026-01-31" }],
+  invoices: [{ minutes: 60, invoicedThrough: "2026-01-31" }],
 });
 
 describe("checkAddEntry", () => {
   it("allows work when nothing is invoiced, on any date", () => {
-    expect(checkAddEntry(ledger(), { workDate: "2025-06-01", billedHours: 3 })).toEqual({
+    expect(checkAddEntry(ledger(), { workDate: "2025-06-01", minutesWorked: 180 })).toEqual({
       ok: true,
     });
   });
 
   it("allows work that turns into overtime", () => {
-    expect(checkAddEntry(ledger(), { workDate: "2026-02-01", billedHours: 50 })).toEqual({
+    expect(checkAddEntry(ledger(), { workDate: "2026-02-01", minutesWorked: 3000 })).toEqual({
       ok: true,
     });
   });
 
   it("refuses work on a date inside an invoiced period, and says through which date", () => {
-    const result = checkAddEntry(invoiced, { workDate: "2026-01-15", billedHours: 1 });
+    const result = checkAddEntry(invoiced, { workDate: "2026-01-15", minutesWorked: 60 });
 
     expect(message(result)).toContain("redan är fakturerad (till och med 2026-01-31)");
   });
 
   it("refuses work exactly on the invoiced-through date", () => {
-    expect(checkAddEntry(invoiced, { workDate: "2026-01-31", billedHours: 1 }).ok).toBe(false);
+    expect(checkAddEntry(invoiced, { workDate: "2026-01-31", minutesWorked: 60 }).ok).toBe(false);
   });
 
   it("allows work the day after the invoiced-through date", () => {
-    expect(checkAddEntry(invoiced, { workDate: "2026-02-01", billedHours: 1 })).toEqual({
+    expect(checkAddEntry(invoiced, { workDate: "2026-02-01", minutesWorked: 60 })).toEqual({
       ok: true,
     });
   });
@@ -64,7 +65,7 @@ describe("checkAddEntry", () => {
 describe("checkEditEntry", () => {
   const open = ledger({ entries: [entry("e1", "2026-02-01", 2)] });
 
-  it("allows changing the hours and the date of unlocked work", () => {
+  it("allows changing the time and the date of unlocked work", () => {
     expect(checkEditEntry(open, entry("e1", "2026-02-05", 4))).toEqual({ ok: true });
   });
 
@@ -110,7 +111,7 @@ describe("checkDeleteEntry", () => {
     const odd = ledger({
       banks: [{ id: "jan", hours: 1, purchasedAt: "2026-01-01" }],
       entries: [entry("e1", "2026-02-10", 2)],
-      invoices: [{ hours: 1, invoicedThrough: "2026-01-31" }],
+      invoices: [{ minutes: 60, invoicedThrough: "2026-01-31" }],
     });
 
     expect(message(checkDeleteEntry(odd, "e1"))).toContain(

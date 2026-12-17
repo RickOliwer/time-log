@@ -24,8 +24,9 @@ description: Use after any UI change in Timbank, before saying done. Checks the 
 2. Take a snapshot and read it. Check that:
    - all text is Swedish
    - amounts show "exkl. moms"
-   - billed hours are rounded up per started hour (3 h 10 min → "Debiteras: 4 h")
-   - balances read correctly (e.g. "Kvar: 12 h av 30 h")
+   - the exact time worked is drawn, never rounded (2 h 10 min off 10 h →
+     "Kvar: 7 h 50 min av 10 h")
+   - balances read correctly (e.g. "Kvar: 12 h 30 min av 30 h")
 3. Do the task the page is for, step by step: fill in the form, submit, edit,
    delete.
 4. Try one bad input (empty field, 0 minutes, wrong format) and check for a

@@ -17,10 +17,10 @@ const detail: CustomerDetail = {
     name: "Kund AB",
     orgNr: "556677-8899",
     status: "overtime",
-    purchasedHours: 10,
-    remainingHours: 0,
-    uninvoicedOvertimeHours: 2,
-    uninvoicedOvertimeSek: 2674,
+    purchasedMinutes: 600,
+    remainingMinutes: 0,
+    uninvoicedOvertimeMinutes: 70,
+    uninvoicedOvertimeSek: 1560,
   },
   timebanks: [
     {
@@ -29,8 +29,8 @@ const detail: CustomerDetail = {
       priceSek: 12000,
       purchasedAt: "2026-01-01",
       note: "intern anteckning om rabatt",
-      usedHours: 10,
-      remainingHours: 0,
+      usedMinutes: 600,
+      remainingMinutes: 0,
       locked: true,
     },
   ],
@@ -39,9 +39,8 @@ const detail: CustomerDetail = {
       id: "e1",
       workDate: "2026-02-01",
       minutesWorked: 190,
-      billedHours: 4,
       description: "Felsökning",
-      overtimeHours: 2,
+      overtimeMinutes: 70,
       locked: true,
     },
   ],
@@ -53,20 +52,21 @@ describe("toPortalView", () => {
     expect(toPortalView(detail)).toEqual({
       company: "Kund AB",
       status: "overtime",
-      purchasedHours: 10,
-      remainingHours: 0,
-      uninvoicedOvertimeHours: 2,
-      uninvoicedOvertimeSek: 2674,
+      purchasedMinutes: 600,
+      remainingMinutes: 0,
+      uninvoicedOvertimeMinutes: 70,
+      uninvoicedOvertimeSek: 1560,
       timebanks: [
-        { id: "b1", purchasedAt: "2026-01-01", hours: 10, remainingHours: 0, priceSek: 12000 },
+        { id: "b1", purchasedAt: "2026-01-01", hours: 10, remainingMinutes: 0, priceSek: 12000 },
       ],
       entries: [
         {
           id: "e1",
           workDate: "2026-02-01",
-          billedHours: 4,
+          // The exact time worked is what is drawn from the timbank, so the customer sees it.
+          minutesWorked: 190,
           description: "Felsökning",
-          overtimeHours: 2,
+          overtimeMinutes: 70,
         },
       ],
     });
@@ -83,9 +83,7 @@ describe("toPortalView", () => {
       "locked",
       "invoicedThrough",
       "alertContacts",
-      // The real time worked: customers only see the billed hours.
-      "minutesWorked",
-      "190",
+      "usedMinutes",
     ]) {
       expect(text, secret).not.toContain(secret);
     }
@@ -94,7 +92,12 @@ describe("toPortalView", () => {
   it("works for a customer with no timbank and no work", () => {
     const empty = toPortalView({
       ...detail,
-      summary: { ...detail.summary, status: "none", purchasedHours: 0, uninvoicedOvertimeHours: 0 },
+      summary: {
+        ...detail.summary,
+        status: "none",
+        purchasedMinutes: 0,
+        uninvoicedOvertimeMinutes: 0,
+      },
       timebanks: [],
       entries: [],
     });

@@ -15,7 +15,8 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table.tsx";
-import { formatHours, formatSek } from "#/lib/format.ts";
+import { formatDuration } from "#/lib/duration.ts";
+import { formatSek } from "#/lib/format.ts";
 import type { InvoiceRow } from "#/server/invoices.ts";
 
 const column = createColumnHelper<InvoiceRow>();
@@ -32,9 +33,9 @@ export function InvoiceTable({
   const columns = useMemo(
     () => [
       column.accessor("invoicedThrough", { header: "Till och med" }),
-      column.accessor("hours", {
+      column.accessor("minutes", {
         header: "Övertid",
-        cell: ({ getValue }) => formatHours(getValue()),
+        cell: ({ getValue }) => formatDuration(getValue()),
       }),
       column.accessor("amountSek", {
         header: "Belopp exkl. moms",
