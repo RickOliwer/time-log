@@ -4,6 +4,7 @@ import {
   getCoreRowModel,
   useReactTable,
 } from "@tanstack/react-table";
+import { Link } from "@tanstack/react-router";
 import { useMemo } from "react";
 
 import { buttonVariants } from "#/components/ui/button.tsx";
@@ -50,11 +51,30 @@ export function InvoiceTable({
         header: "Fakturanummer",
         cell: ({ getValue }) => getValue() ?? "–",
       }),
+      column.accessor("basisSentOn", {
+        header: "Underlag",
+        cell: ({ getValue }) => {
+          const sentOn = getValue();
+          return sentOn ? (
+            `Skickat ${sentOn}`
+          ) : (
+            <span className="text-muted-foreground">Inte skickat</span>
+          );
+        },
+      }),
       column.display({
         id: "actions",
         header: () => <span className="sr-only">Åtgärder</span>,
         cell: ({ row }) => (
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            <Link
+              to="/admin/kunder/$customerId/fakturor/$invoiceId"
+              params={{ customerId, invoiceId: row.original.id }}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+              aria-label={`Underlag för övertid till och med ${row.original.invoicedThrough}`}
+            >
+              Underlag
+            </Link>
             <a
               href={`/api/fakturor/${encodeURIComponent(customerId)}/${encodeURIComponent(row.original.id)}/csv`}
               download

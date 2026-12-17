@@ -106,6 +106,11 @@ The work is split into **small PRs that you review one at a time**. This session
 - Migration `exact_minutes` (safe with the old code still running, see `docs/deploy.md`): `time_entry.billed_hours` becomes nullable and loses its check, `overtime_invoice` gets `minutes` (filled in from `hours` for existing rows) and its `hours` becomes nullable.
 - **Follow-up PR (next deploy):** drop `time_entry.billed_hours` and `overtime_invoice.hours`, make `overtime_invoice.minutes` required, and remove `invoiceMinutes`' fallback in `src/server/customers.ts` and the `overtime_invoice_has_time` check.
 
+### Fakturaunderlag (invoice basis)
+- Each recorded overtime invoice has a page, `/admin/kunder/<id>/fakturor/<invoice>` ("Underlag" on the invoice row), showing what the invoicing needs: company, organisation number, the overtime outside the bought timbank line by line (date, description, time), the rate and the amount ex moms. "Skicka till …" emails it, after a confirm, to `INVOICE_EMAIL` (production default `faktura@capace.se`; outside production a `.test` address that is never sent), with the CSV attached. It is sent while the admin waits, so a failure shows; `overtime_invoice.basis_sent_at` is only written once SendGrid took it, and the row shows "Skickat <datum>". Sending again asks first. A customer without an organisation number can't be sent yet.
+- The invoice number can be added, changed or cleared afterwards on the same page, for when the invoice is made from the basis. The CSV download stays.
+- The email text is pure (`src/server/invoice-basis.ts`), so the page and the email say the same. Migration `invoice_basis_sent` adds a nullable column, safe in one deploy.
+
 ## Verification (PR 1)
 1. Run `vp install`, `vp check` (Oxlint + Oxfmt + types) and `vp test run`; all must pass.
 2. Check port 3000 with `lsof -nP -iTCP:3000 -sTCP:LISTEN`. If it's taken, ask you before starting anything.

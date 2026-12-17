@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { createInvoiceSchema, invoiceSchema, previewInvoiceSchema } from "./invoice.ts";
+import {
+  createInvoiceSchema,
+  invoiceIdSchema,
+  invoiceRefSchema,
+  invoiceSchema,
+  previewInvoiceSchema,
+  updateInvoiceRefSchema,
+} from "./invoice.ts";
 
 describe("invoiceSchema", () => {
   it("takes a date and no invoice number, stored as null", () => {
@@ -46,5 +53,31 @@ describe("the server input", () => {
     expect(
       previewInvoiceSchema.safeParse({ customerId: "c1", through: "2026-03-01" }).success,
     ).toBe(true);
+  });
+});
+
+describe("changing the invoice number afterwards", () => {
+  it("keeps a number, trimmed, and stores an empty one as none", () => {
+    expect(invoiceRefSchema.parse({ invoiceRef: "  F-1042 " })).toEqual({ invoiceRef: "F-1042" });
+    expect(invoiceRefSchema.parse({ invoiceRef: "   " })).toEqual({ invoiceRef: null });
+  });
+
+  it("refuses a number longer than 60 characters", () => {
+    const long = invoiceRefSchema.safeParse({ invoiceRef: "a".repeat(61) });
+    expect(long.success).toBe(false);
+    expect(long.error?.issues[0]?.message).toBe("Fakturanumret får vara högst 60 tecken");
+  });
+
+  it("needs both a customer and an invoice id", () => {
+    expect(invoiceIdSchema.safeParse({ customerId: "c1", invoiceId: "i1" }).success).toBe(true);
+    expect(invoiceIdSchema.safeParse({ customerId: "c1", invoiceId: " " }).success).toBe(false);
+    expect(invoiceIdSchema.safeParse({ customerId: "", invoiceId: "i1" }).success).toBe(false);
+    expect(
+      updateInvoiceRefSchema.safeParse({
+        customerId: "c1",
+        invoiceId: "",
+        invoice: { invoiceRef: "F-1" },
+      }).success,
+    ).toBe(false);
   });
 });

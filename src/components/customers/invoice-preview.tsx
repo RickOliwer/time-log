@@ -20,7 +20,8 @@ import type { InvoicePlan, OvertimeLine } from "#/server/invoicing.ts";
 
 const column = createColumnHelper<OvertimeLine>();
 
-function Lines({ lines }: { lines: readonly OvertimeLine[] }) {
+/** The overtime an invoice covers, one row per piece of work. */
+export function OvertimeLinesTable({ lines }: { lines: readonly OvertimeLine[] }) {
   const data = useMemo(() => [...lines], [lines]);
   const columns = useMemo(
     () => [
@@ -87,7 +88,7 @@ export function InvoicePreview({ plan }: { plan: InvoicePlan | { ok: false; mess
         {formatDuration(plan.minutes)} × {formatSek(plan.rateSek)} = {formatSek(plan.amountSek)}{" "}
         exkl. moms
       </p>
-      <Lines lines={plan.lines} />
+      <OvertimeLinesTable lines={plan.lines} />
     </div>
   );
 }
