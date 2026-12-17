@@ -140,6 +140,8 @@ export const overtimeInvoice = pgTable(
     /** Overtime worked on this date or earlier is covered. */
     invoicedThrough: date("invoiced_through", { mode: "string" }).notNull(),
     createdAt: createdAt(),
+    /** When the invoice basis was last emailed to the invoicing address. Null: never sent. */
+    basisSentAt: timestamp("basis_sent_at", { withTimezone: true }),
   },
   (t) => [
     check("overtime_invoice_minutes_positive", sql`${t.minutes} > 0`),

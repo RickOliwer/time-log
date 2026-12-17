@@ -28,6 +28,7 @@ Production needs all of these. The build checks them by name and never prints a 
 | `BETTER_AUTH_SECRET`            | At least 32 characters                                                       | `openssl rand -base64 32`     |
 | `SENDGRID_API_KEY`              | Sends login links and alerts                                                 | SendGrid, API Keys            |
 | `EMAIL_FROM`, `EMAIL_FROM_NAME` | The sender. Optional: defaults to `timbank@capace.se` and "Timbank"          | A sender verified in SendGrid |
+| `INVOICE_EMAIL`                 | Where invoice bases are sent. Optional: defaults to `faktura@capace.se`      | Your invoicing inbox          |
 
 Never set these on Vercel: `ALLOW_TEST_SEED`, `TEST_ADMIN_EMAIL`, `TEST_ADMIN_PASSWORD`,
 `TEST_CUSTOMER_EMAIL`. They are for the browser tests on the dev database, and a production

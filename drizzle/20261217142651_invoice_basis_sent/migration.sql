@@ -1,0 +1,1 @@
+ALTER TABLE "overtime_invoice" ADD COLUMN "basis_sent_at" timestamp with time zone;

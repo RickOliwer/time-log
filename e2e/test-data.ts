@@ -29,11 +29,12 @@ export function testNames(tag: string) {
 
 export async function createCustomerRow(
   name: string,
-  options: { thresholdHours?: number; hourlyRateSek?: number } = {},
+  options: { thresholdHours?: number; hourlyRateSek?: number; orgNr?: string } = {},
 ): Promise<string> {
   const id = crypto.randomUUID();
-  await sql()`insert into customer (id, name, hourly_rate_sek, low_balance_threshold_hours)
-    values (${id}, ${name}, ${options.hourlyRateSek ?? 1250}, ${options.thresholdHours ?? 5})`;
+  await sql()`insert into customer (id, name, org_nr, hourly_rate_sek, low_balance_threshold_hours)
+    values (${id}, ${name}, ${options.orgNr ?? null}, ${options.hourlyRateSek ?? 1250},
+      ${options.thresholdHours ?? 5})`;
   return id;
 }
 
@@ -75,23 +76,26 @@ export async function whoLoggedWork(description: string): Promise<string | undef
   return (rows[0] as { email?: string } | undefined)?.email;
 }
 
-/** An invoice for whole hours of overtime. */
+/** An invoice for whole hours of overtime, or for `minutes` when given (the hours are then ignored). */
 export async function addInvoiceRow(
   customerId: string,
   hours: number,
   invoicedThrough: string,
   rateSek = 1250,
+  minutes = hours * 60,
 ): Promise<void> {
+  // Billed by the minute, rounded to whole kronor, as the database checks.
+  const amountSek = Math.floor((minutes * rateSek + 30) / 60);
   await sql()`insert into overtime_invoice
       (id, customer_id, minutes, rate_sek, amount_sek, invoiced_through)
-    values (${crypto.randomUUID()}, ${customerId}, ${hours * 60}, ${rateSek}, ${hours * rateSek},
+    values (${crypto.randomUUID()}, ${customerId}, ${minutes}, ${rateSek}, ${amountSek},
       ${invoicedThrough})`;
 }
 
 /** The invoices recorded for a customer, oldest first. */
 export async function invoiceRecords(customerId: string) {
-  const rows =
-    await sql()`select id, minutes, rate_sek, amount_sek, invoice_ref, invoiced_through::text as invoiced_through
+  const rows = await sql()`select id, minutes, rate_sek, amount_sek, invoice_ref, basis_sent_at,
+      invoiced_through::text as invoiced_through
     from overtime_invoice where customer_id = ${customerId} order by invoiced_through`;
   return rows.map((row) => ({
     id: row.id as string,
@@ -100,6 +104,7 @@ export async function invoiceRecords(customerId: string) {
     amountSek: row.amount_sek as number,
     invoiceRef: row.invoice_ref as string | null,
     invoicedThrough: row.invoiced_through as string,
+    basisSentAt: row.basis_sent_at as Date | null,
   }));
 }
 

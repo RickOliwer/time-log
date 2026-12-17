@@ -7,14 +7,17 @@
  * separate step, because the driver can't run a transaction. Two admins invoicing the same
  * customer in the same second could both pass the check. With one admin that can't happen.
  */
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { z } from "zod";
 
 import { db } from "#/db/index.ts";
 import { overtimeInvoice } from "#/db/schema.ts";
 import { todayInSweden } from "#/lib/dates.ts";
-import type { invoiceSchema } from "#/lib/schemas/invoice.ts";
+import type { invoiceRefSchema, invoiceSchema } from "#/lib/schemas/invoice.ts";
 import { invoiceMinutes, loadLedger, type Done, type Refused } from "./customers.ts";
+import { sendEmail } from "./email.ts";
+import { invoiceEmail } from "./env.ts";
+import { basisProblem, invoiceBasisEmail, type InvoiceBasis } from "./invoice-basis.ts";
 import { invoiceCsv } from "./invoice-csv.ts";
 import {
   linesCoveredBy,
@@ -38,6 +41,21 @@ export interface InvoiceRow {
   readonly invoiceRef: string | null;
   /** The day the invoice was recorded, in Swedish time. */
   readonly recordedOn: string;
+  /** The day the invoice basis was last emailed, in Swedish time, or null if never. */
+  readonly basisSentOn: string | null;
+}
+
+function toInvoiceRow(row: typeof overtimeInvoice.$inferSelect): InvoiceRow {
+  return {
+    id: row.id,
+    invoicedThrough: row.invoicedThrough,
+    minutes: invoiceMinutes(row),
+    rateSek: row.rateSek,
+    amountSek: row.amountSek,
+    invoiceRef: row.invoiceRef,
+    recordedOn: todayInSweden(row.createdAt),
+    basisSentOn: row.basisSentAt ? todayInSweden(row.basisSentAt) : null,
+  };
 }
 
 /** Newest first. */
@@ -48,17 +66,7 @@ export async function listInvoices(customerId: string): Promise<readonly Invoice
     .where(eq(overtimeInvoice.customerId, customerId))
     .orderBy(asc(overtimeInvoice.invoicedThrough), asc(overtimeInvoice.createdAt));
 
-  return rows
-    .map((row) => ({
-      id: row.id,
-      invoicedThrough: row.invoicedThrough,
-      minutes: invoiceMinutes(row),
-      rateSek: row.rateSek,
-      amountSek: row.amountSek,
-      invoiceRef: row.invoiceRef,
-      recordedOn: todayInSweden(row.createdAt),
-    }))
-    .reverse();
+  return rows.map(toInvoiceRow).reverse();
 }
 
 function describedWork(
@@ -118,24 +126,38 @@ export async function createInvoice(
   return { ok: true, invoiceId: created.id };
 }
 
+type InvoiceRefValues = z.output<typeof invoiceRefSchema>;
+
+/** One recorded invoice and everything its basis (fakturaunderlag) needs. */
+export interface LoadedInvoiceBasis {
+  readonly invoice: InvoiceRow;
+  readonly basis: InvoiceBasis;
+  /** The CSV of the same lines, for download and as the email's attachment. */
+  readonly csv: { readonly filename: string; readonly content: string };
+  /** Why it can't be emailed yet, or null when it can. */
+  readonly problem: string | null;
+  /** Where it is emailed. */
+  readonly sendTo: string;
+}
+
 /**
- * The basis for one recorded invoice as CSV, or null if the customer has no such invoice. The
- * invoice id must belong to the customer, so one customer's invoice can't be fetched through
- * another's. Throws if the work no longer adds up to the invoiced minutes: a wrong figure handed
- * on is worse than an error.
+ * The basis for one recorded invoice, or null if the customer has no such invoice. The invoice id
+ * must belong to the customer, so one customer's invoice can't be fetched through another's.
+ * Throws if the work no longer adds up to the invoiced minutes: a wrong figure handed on is worse
+ * than an error.
  */
-export async function invoiceCsvFor(
+export async function loadInvoiceBasis(
   customerId: string,
   invoiceId: string,
-): Promise<{ filename: string; csv: string } | null> {
+): Promise<LoadedInvoiceBasis | null> {
   const loaded = await loadLedger(customerId);
   if (!loaded) return null;
 
   const [invoice] = await db
     .select()
     .from(overtimeInvoice)
-    .where(eq(overtimeInvoice.id, invoiceId));
-  if (!invoice || invoice.customerId !== customerId) return null;
+    .where(and(eq(overtimeInvoice.id, invoiceId), eq(overtimeInvoice.customerId, customerId)));
+  if (!invoice) return null;
 
   const lines = linesCoveredBy(
     overtimeLines(loaded.ledger.banks, describedWork(loaded.entryRows)),
@@ -150,8 +172,77 @@ export async function invoiceCsvFor(
     );
   }
 
-  return {
-    filename: `overtid-${invoice.invoicedThrough}.csv`,
-    csv: invoiceCsv(lines, invoice.rateSek),
+  const basis: InvoiceBasis = {
+    company: loaded.customer.name,
+    orgNr: loaded.customer.orgNr,
+    invoicedThrough: invoice.invoicedThrough,
+    invoiceRef: invoice.invoiceRef,
+    rateSek: invoice.rateSek,
+    minutes: invoicedMinutes,
+    amountSek: invoice.amountSek,
+    lines,
   };
+  return {
+    invoice: toInvoiceRow(invoice),
+    basis,
+    csv: {
+      filename: `overtid-${invoice.invoicedThrough}.csv`,
+      content: invoiceCsv(lines, invoice.rateSek),
+    },
+    problem: basisProblem(basis),
+    sendTo: invoiceEmail(),
+  };
+}
+
+/** The basis for one recorded invoice as CSV, or null if the customer has no such invoice. */
+export async function invoiceCsvFor(
+  customerId: string,
+  invoiceId: string,
+): Promise<{ filename: string; csv: string } | null> {
+  const loaded = await loadInvoiceBasis(customerId, invoiceId);
+  return loaded && { filename: loaded.csv.filename, csv: loaded.csv.content };
+}
+
+/**
+ * Emails the invoice basis to the invoicing address, with the CSV attached, and notes when. It is
+ * sent while the admin waits, so a failure is shown instead of lost; the time is only written
+ * once SendGrid has taken the email.
+ */
+export async function sendInvoiceBasis(
+  customerId: string,
+  invoiceId: string,
+): Promise<Done<{ sentTo: string }> | Refused> {
+  const loaded = await loadInvoiceBasis(customerId, invoiceId);
+  if (!loaded) return { ok: false, message: "Fakturan finns inte." };
+  if (loaded.problem) return { ok: false, message: loaded.problem };
+
+  try {
+    await sendEmail(loaded.sendTo, invoiceBasisEmail(loaded.basis), [
+      { filename: loaded.csv.filename, type: "text/csv", content: `\uFEFF${loaded.csv.content}` },
+    ]);
+  } catch (error) {
+    console.error("Could not send the invoice basis", error);
+    return { ok: false, message: "Underlaget kunde inte skickas. Försök igen om en stund." };
+  }
+
+  await db
+    .update(overtimeInvoice)
+    .set({ basisSentAt: new Date() })
+    .where(and(eq(overtimeInvoice.id, invoiceId), eq(overtimeInvoice.customerId, customerId)));
+  return { ok: true, sentTo: loaded.sendTo };
+}
+
+/** Sets or clears the invoice number, e.g. once the invoice has been made from the basis. */
+export async function updateInvoiceRef(
+  customerId: string,
+  invoiceId: string,
+  values: InvoiceRefValues,
+): Promise<Done | Refused> {
+  const updated = await db
+    .update(overtimeInvoice)
+    .set({ invoiceRef: values.invoiceRef })
+    .where(and(eq(overtimeInvoice.id, invoiceId), eq(overtimeInvoice.customerId, customerId)))
+    .returning({ id: overtimeInvoice.id });
+  if (updated.length === 0) return { ok: false, message: "Fakturan finns inte." };
+  return { ok: true };
 }
