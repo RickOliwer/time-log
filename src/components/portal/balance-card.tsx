@@ -1,12 +1,13 @@
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
 import { Progress } from "#/components/ui/progress.tsx";
-import { formatHours, formatSek } from "#/lib/format.ts";
+import { formatDuration } from "#/lib/duration.ts";
+import { formatSek } from "#/lib/format.ts";
 import type { PortalView } from "#/server/portal-view.ts";
 
-/** What the customer wants to know first: how many hours are left, and whether they ran over. */
+/** What the customer wants to know first: how much time is left, and whether they ran over. */
 export function BalanceCard({ portal }: { portal: PortalView }) {
-  const { status, purchasedHours, remainingHours } = portal;
-  const share = purchasedHours > 0 ? Math.round((remainingHours / purchasedHours) * 100) : 0;
+  const { status, purchasedMinutes, remainingMinutes } = portal;
+  const share = purchasedMinutes > 0 ? Math.round((remainingMinutes / purchasedMinutes) * 100) : 0;
 
   return (
     <Card>
@@ -25,7 +26,7 @@ export function BalanceCard({ portal }: { portal: PortalView }) {
         ) : (
           <>
             <p className="text-3xl font-semibold">
-              Kvar: {formatHours(remainingHours)} av {formatHours(purchasedHours)}
+              Kvar: {formatDuration(remainingMinutes)} av {formatDuration(purchasedMinutes)}
             </p>
             <Progress
               value={share}
@@ -42,9 +43,9 @@ export function BalanceCard({ portal }: { portal: PortalView }) {
           </>
         )}
 
-        {portal.uninvoicedOvertimeHours > 0 && (
+        {portal.uninvoicedOvertimeMinutes > 0 && (
           <p role="status" className="text-destructive">
-            Utöver timbanken har vi arbetat {formatHours(portal.uninvoicedOvertimeHours)}. Det
+            Utöver timbanken har vi arbetat {formatDuration(portal.uninvoicedOvertimeMinutes)}. Det
             faktureras separat: {formatSek(portal.uninvoicedOvertimeSek)} exkl. moms.
           </p>
         )}

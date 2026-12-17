@@ -14,7 +14,7 @@ The work is split into **small PRs that you review one at a time**. This session
 - Stack: TanStack Start on Vercel.
 - Customer login, with several contacts per company.
 - The UI is in Swedish.
-- Every started hour is billed: 3 h 10 min counts as 4 h.
+- ~~Every started hour is billed: 3 h 10 min counts as 4 h.~~ Changed: the exact time worked is drawn from the timbank (2 h 10 min takes 2 h 10 min), and overtime is billed by the minute, rounded to whole kronor. See "Exact minutes" below.
 - Overtime is invoiced separately, so a new bank always starts full.
 
 ## Stack (all PRs)
@@ -99,6 +99,12 @@ The work is split into **small PRs that you review one at a time**. This session
 - Vercel project, the Neon integration with a `dev` branch, env vars (`DATABASE_URL`, `BETTER_AUTH_SECRET`/`URL`, `SENDGRID_API_KEY`, sender), and `db:migrate` against prod.
 - I write the steps; you deploy.
 - Done in PR 8: Vercel's build command is `scripts/vercel-build.ts`. A production build checks the environment (`scripts/deploy-plan.ts`, unit-tested: database addresses, auth secret and https address, SendGrid key, and no test-account variables), builds, then applies the migrations. Previews and local builds only build. The deploy checklist, the env var table, how to write migrations that are safe to deploy, and rolling back are in `docs/deploy.md`.
+
+### Exact minutes (after PR 8)
+- The ledger counts minutes: a timbank of 10 h holds 600 minutes, and work draws exactly its `minutesWorked`. Overtime is invoiced by the minute: `overtimeAmountSek` = minutes × rate / 60, rounded to whole kronor (half up), which the database checks on every invoice. Timbanks are still bought, and the low-balance threshold still set, in whole hours.
+- The "Debiteras" preview is gone (it would only repeat what was typed). Admin and portal show time as `2 h 10 min`; customers now see the exact time worked, since that is what they pay for. The low-balance emails say e.g. "4 timmar och 30 minuter". The invoice CSV has the overtime as text and in whole minutes, and its row amounts always add up to the total.
+- Migration `exact_minutes` (safe with the old code still running, see `docs/deploy.md`): `time_entry.billed_hours` becomes nullable and loses its check, `overtime_invoice` gets `minutes` (filled in from `hours` for existing rows) and its `hours` becomes nullable.
+- **Follow-up PR (next deploy):** drop `time_entry.billed_hours` and `overtime_invoice.hours`, make `overtime_invoice.minutes` required, and remove `invoiceMinutes`' fallback in `src/server/customers.ts` and the `overtime_invoice_has_time` check.
 
 ## Verification (PR 1)
 1. Run `vp install`, `vp check` (Oxlint + Oxfmt + types) and `vp test run`; all must pass.

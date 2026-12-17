@@ -10,7 +10,8 @@ import { TimebankTable } from "#/components/customers/timebank-table.tsx";
 import { TimeEntryTable } from "#/components/customers/time-entry-table.tsx";
 import { buttonVariants } from "#/components/ui/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.tsx";
-import { formatHours, formatSek } from "#/lib/format.ts";
+import { formatDuration } from "#/lib/duration.ts";
+import { formatSek } from "#/lib/format.ts";
 import type { CustomerFormValues } from "#/lib/schemas/customer.ts";
 import { listContactsFn } from "#/server/contacts.fn.ts";
 import { getCustomer, updateCustomerFn } from "#/server/customers.fn.ts";
@@ -57,11 +58,11 @@ function CustomerPage() {
             ? "Ingen timbank ännu."
             : summary.status === "error"
               ? "Uppgifterna stämmer inte. Kontrollera timbankerna."
-              : `Kvar: ${formatHours(summary.remainingHours)} av ${formatHours(summary.purchasedHours)}`}
+              : `Kvar: ${formatDuration(summary.remainingMinutes)} av ${formatDuration(summary.purchasedMinutes)}`}
         </p>
-        {summary.uninvoicedOvertimeHours > 0 && (
+        {summary.uninvoicedOvertimeMinutes > 0 && (
           <p className="text-destructive">
-            Ofakturerad övertid: {formatHours(summary.uninvoicedOvertimeHours)} (
+            Ofakturerad övertid: {formatDuration(summary.uninvoicedOvertimeMinutes)} (
             {formatSek(summary.uninvoicedOvertimeSek)} exkl. moms)
           </p>
         )}

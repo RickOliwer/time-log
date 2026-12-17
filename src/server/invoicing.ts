@@ -10,6 +10,7 @@
 
 import {
   allocate,
+  overtimeAmountSek,
   latestInvoicedThrough,
   type Bank,
   type CalendarDate,
@@ -27,7 +28,7 @@ export interface OvertimeLine {
   readonly entryId: string;
   readonly workDate: CalendarDate;
   readonly description: string;
-  readonly overtimeHours: number;
+  readonly overtimeMinutes: number;
 }
 
 /** Every piece of work with overtime, in the order the hours were spent: by work date. */
@@ -39,13 +40,13 @@ export function overtimeLines(
 
   return allocate(banks, entries).entries.flatMap((allocated) => {
     const entry = described.get(allocated.entryId);
-    if (!entry || allocated.overtimeHours === 0) return [];
+    if (!entry || allocated.overtimeMinutes === 0) return [];
     return [
       {
         entryId: entry.id,
         workDate: entry.workDate,
         description: entry.description,
-        overtimeHours: allocated.overtimeHours,
+        overtimeMinutes: allocated.overtimeMinutes,
       },
     ];
   });
@@ -88,9 +89,10 @@ export type InvoicePlan =
   | {
       readonly ok: true;
       readonly invoicedThrough: CalendarDate;
-      readonly hours: number;
+      /** The overtime minutes the invoice covers. */
+      readonly minutes: number;
       readonly rateSek: number;
-      /** `hours` times `rateSek`, SEK ex moms. */
+      /** The minutes at `rateSek`, rounded to whole SEK ex moms (see `overtimeAmountSek`). */
       readonly amountSek: number;
       readonly lines: readonly OvertimeLine[];
     }
@@ -134,15 +136,15 @@ export function planInvoice(input: {
   const lines = uninvoicedLines(input.banks, input.entries, input.invoices).filter(
     (line) => line.workDate <= through,
   );
-  const hours = lines.reduce((sum, line) => sum + line.overtimeHours, 0);
-  if (hours === 0) {
+  const minutes = lines.reduce((sum, line) => sum + line.overtimeMinutes, 0);
+  if (minutes === 0) {
     return refuse("Det finns ingen övertid att fakturera till och med det datumet.");
   }
 
   const consistent = staysConsistent({
     banks: input.banks,
     entries: input.entries,
-    invoices: [...input.invoices, { hours, invoicedThrough: through }],
+    invoices: [...input.invoices, { minutes, invoicedThrough: through }],
     hourlyRateSek: input.hourlyRateSek,
   });
   if (!consistent.ok) return refuse(consistent.message);
@@ -150,9 +152,9 @@ export function planInvoice(input: {
   return {
     ok: true,
     invoicedThrough: through,
-    hours,
+    minutes,
     rateSek: input.hourlyRateSek,
-    amountSek: hours * input.hourlyRateSek,
+    amountSek: overtimeAmountSek(minutes, input.hourlyRateSek),
     lines,
   };
 }

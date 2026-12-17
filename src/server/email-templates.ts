@@ -104,20 +104,26 @@ ${opts.loginUrl}`,
   };
 }
 
-function hoursText(hours: number): string {
-  return `${hours} ${hours === 1 ? "timme" : "timmar"}`;
+/** Time left in words: `4 timmar`, `1 timme och 30 minuter`, `45 minuter`, `1 minut`. */
+function durationText(totalMinutes: number): string {
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  const hoursPart = `${hours} ${hours === 1 ? "timme" : "timmar"}`;
+  const minutesPart = `${minutes} ${minutes === 1 ? "minut" : "minuter"}`;
+  if (hours === 0) return minutesPart;
+  return minutes === 0 ? hoursPart : `${hoursPart} och ${minutesPart}`;
 }
 
 /**
  * The low-balance email, in two wordings: one for the customer's contacts and one for the admins.
- * "low" says the hours are running low, "empty" that they have run out and what further work costs.
+ * "low" says the time is running low, "empty" that they have run out and what further work costs.
  */
 export function lowBalanceEmail(opts: {
   readonly audience: "customer" | "admin";
   readonly kind: AlertKind;
   readonly name: string;
   readonly company: string;
-  readonly remainingHours: number;
+  readonly remainingMinutes: number;
   readonly hourlyRateSek: number;
   readonly url: string;
 }): EmailContent {
@@ -135,10 +141,10 @@ export function lowBalanceEmail(opts: {
   const intro = customer
     ? empty
       ? `Er timbank hos oss är slut. Arbete som utförs nu faktureras separat, ${opts.hourlyRateSek} kr per timme exkl. moms. Hör av dig om ni vill köpa en ny timbank.`
-      : `Ni har ${hoursText(opts.remainingHours)} kvar i er timbank hos oss. Hör av dig i god tid om ni vill köpa en ny timbank.`
+      : `Ni har ${durationText(opts.remainingMinutes)} kvar i er timbank hos oss. Hör av dig i god tid om ni vill köpa en ny timbank.`
     : empty
       ? `${opts.company} har inga timmar kvar. Fortsatt arbete blir övertid.`
-      : `${opts.company} har ${hoursText(opts.remainingHours)} kvar i timbanken.`;
+      : `${opts.company} har ${durationText(opts.remainingMinutes)} kvar i timbanken.`;
 
   const linkText = customer ? "Se ert saldo" : "Öppna kunden";
 

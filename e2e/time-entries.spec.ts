@@ -29,9 +29,7 @@ async function fillTime(page: Page, hours: string, minutes: string) {
 }
 
 test.describe("logging time", () => {
-  test("an admin logs time, sees every started hour billed, and the balance drops", async ({
-    page,
-  }) => {
+  test("an admin logs time, and exactly that time is drawn from the timbank", async ({ page }) => {
     const errors = watchBrowserErrors(page);
     const customerId = await createCustomerRow(uniqueName("Loggar"));
     await addBankRow(customerId, 10, "2026-01-01");
@@ -41,48 +39,21 @@ test.describe("logging time", () => {
     await page.getByRole("link", { name: "Logga tid" }).click();
     const log = await readyButton(page, "Logga tid");
     await page.getByLabel("Datum").fill("2026-02-01");
-    await fillTime(page, "3", "10");
-    await expect(page.getByText("Debiteras: 4 h")).toBeVisible(); // 3 h 10 min is 4 started hours
+    await fillTime(page, "2", "10");
     await page.getByLabel("Beskrivning").fill(description);
     await log.click();
 
     await expect(page).toHaveURL(new RegExp(`/admin/kunder/${customerId}$`));
-    await expect(page.getByText("Kvar: 6 h av 10 h")).toBeVisible();
+    // 2 h 10 min off 10 h, not 3 started hours.
+    await expect(page.getByText("Kvar: 7 h 50 min av 10 h")).toBeVisible();
     const row = page.getByRole("row", { name: new RegExp(description) });
     await expect(row).toContainText("2026-02-01");
-    await expect(row).toContainText("3 h 10 min");
-    await expect(row).toContainText("4 h");
+    await expect(row).toContainText("2 h 10 min");
+    await expect(row).not.toContainText("3 h");
     expect(errors).toEqual([]);
 
     // Who logged it comes from the session, not from the form.
     expect(await whoLoggedWork(description)).toBe(ADMIN.email);
-  });
-
-  test("the preview follows what is typed, and bills every started hour", async ({ page }) => {
-    const customerId = await createCustomerRow(uniqueName("Förhandsvisning"));
-    await page.goto(`/admin/kunder/${customerId}/tid/ny`);
-    await readyButton(page, "Logga tid");
-
-    const cases: [hours: string, minutes: string, expected: string][] = [
-      ["", "", "–"],
-      ["0", "0", "–"],
-      ["0", "1", "1 h"],
-      ["0", "59", "1 h"],
-      ["1", "0", "1 h"],
-      ["1", "1", "2 h"],
-      ["3", "10", "4 h"],
-      ["2", "", "2 h"],
-      ["", "30", "1 h"],
-      ["24", "0", "24 h"],
-      ["abc", "0", "–"],
-      ["1", "60", "–"],
-    ];
-    for (const [hours, minutes, expected] of cases) {
-      await fillTime(page, hours, minutes);
-      await expect(page.getByRole("status"), `${hours} h ${minutes} min`).toHaveText(
-        `Debiteras: ${expected}`,
-      );
-    }
   });
 
   test("a bad form says what is wrong in Swedish and logs nothing", async ({ page }) => {
@@ -129,7 +100,7 @@ test.describe("logging time", () => {
 });
 
 test.describe("changing and deleting work", () => {
-  test("an admin edits work, and the hours are billed again", async ({ page }) => {
+  test("an admin edits work, and the new time is drawn instead", async ({ page }) => {
     const customerId = await createCustomerRow(uniqueName("Ändrar"));
     await addBankRow(customerId, 10, "2026-01-01");
     await addWorkRow(customerId, "2026-02-01", 2, { description: "Första versionen" });
@@ -144,14 +115,12 @@ test.describe("changing and deleting work", () => {
     await expect(page.getByLabel("Timmar")).toHaveValue("2");
     await expect(page.getByLabel("Minuter")).toHaveValue("0");
     await fillTime(page, "5", "1");
-    await expect(page.getByText("Debiteras: 6 h")).toBeVisible();
     await page.getByLabel("Beskrivning").fill("Andra versionen");
     await save.click();
 
-    await expect(page.getByText("Kvar: 4 h av 10 h")).toBeVisible();
+    await expect(page.getByText("Kvar: 4 h 59 min av 10 h")).toBeVisible();
     const row = page.getByRole("row", { name: /Andra versionen/ });
     await expect(row).toContainText("5 h 1 min");
-    await expect(row).toContainText("6 h");
   });
 
   test("an admin deletes work after confirming, and the hours come back", async ({ page }) => {

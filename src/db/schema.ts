@@ -91,9 +91,13 @@ export const timeEntry = pgTable(
       .notNull()
       .references(() => customer.id, { onDelete: "restrict" }),
     workDate: date("work_date", { mode: "string" }).notNull(),
+    /** The exact time worked. The ledger draws this from the banks, minute for minute. */
     minutesWorked: integer("minutes_worked").notNull(),
-    /** Every started hour is billed: `ceil(minutes_worked / 60)`. The database enforces it. */
-    billedHours: integer("billed_hours").notNull(),
+    /**
+     * @deprecated Left over from when every started hour was billed. Nothing reads or writes it;
+     * it is only still here because a column is removed in a later deploy (docs/deploy.md).
+     */
+    billedHours: integer("billed_hours"),
     description: text().notNull(),
     /** The user who logged it. A person who has logged work can't be deleted. */
     createdBy: text("created_by")
@@ -107,11 +111,6 @@ export const timeEntry = pgTable(
   },
   (t) => [
     check("time_entry_minutes_positive", sql`${t.minutesWorked} > 0`),
-    // Integer division truncates, so (m + 59) / 60 is m / 60 rounded up.
-    check(
-      "time_entry_billed_hours_rounded_up",
-      sql`${t.billedHours} = (${t.minutesWorked} + 59) / 60`,
-    ),
     check("time_entry_description_not_blank", sql`length(btrim(${t.description})) > 0`),
     index("time_entry_customer_date_idx").on(t.customerId, t.workDate),
   ],
@@ -125,7 +124,14 @@ export const overtimeInvoice = pgTable(
     customerId: text("customer_id")
       .notNull()
       .references(() => customer.id, { onDelete: "restrict" }),
-    hours: integer().notNull(),
+    /** The overtime minutes invoiced, billed by the minute. */
+    minutes: integer(),
+    /**
+     * @deprecated Whole overtime hours, from before overtime was billed by the minute. Nothing
+     * writes it, and it is removed in a later deploy (docs/deploy.md). Rows from before have
+     * `minutes` filled in by the migration.
+     */
+    hours: integer(),
     /** The rate at the time, so a later change to the customer's rate does not rewrite history. */
     rateSek: integer("rate_sek").notNull(),
     amountSek: integer("amount_sek").notNull(),
@@ -136,12 +142,17 @@ export const overtimeInvoice = pgTable(
     createdAt: createdAt(),
   },
   (t) => [
-    check("overtime_invoice_hours_positive", sql`${t.hours} > 0`),
+    check("overtime_invoice_minutes_positive", sql`${t.minutes} > 0`),
     check("overtime_invoice_rate_not_negative", sql`${t.rateSek} >= 0`),
+    // Billed by the minute and rounded to the nearest krona, half up, as `overtimeAmountSek` in
+    // the ledger. Integer division truncates, so adding 30 before dividing by 60 rounds.
     check(
-      "overtime_invoice_amount_is_hours_times_rate",
-      sql`${t.amountSek} = ${t.hours} * ${t.rateSek}`,
+      "overtime_invoice_amount_is_minutes_times_rate",
+      sql`${t.minutes} is null or ${t.amountSek} = (${t.minutes} * ${t.rateSek} + 30) / 60`,
     ),
+    // Only an invoice made by the code from before this change, in the moment while it is
+    // replaced, comes without minutes. It still has its hours.
+    check("overtime_invoice_has_time", sql`${t.minutes} is not null or ${t.hours} is not null`),
     index("overtime_invoice_customer_idx").on(t.customerId, t.invoicedThrough),
   ],
 );

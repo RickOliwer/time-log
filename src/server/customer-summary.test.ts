@@ -2,6 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { statusOf, summarizeCustomer } from "./customer-summary.ts";
 
+/** Hours as minutes, so the cases read like the work they describe. */
+function h(hours: number, minutes = 0): number {
+  return hours * 60 + minutes;
+}
+
 const base = {
   id: "c1",
   name: "Acme AB",
@@ -17,9 +22,9 @@ describe("summarizeCustomer", () => {
   it("shows a fresh bank as ok with every hour left", () => {
     expect(summarizeCustomer(base)).toMatchObject({
       status: "ok",
-      purchasedHours: 30,
-      remainingHours: 30,
-      uninvoicedOvertimeHours: 0,
+      purchasedMinutes: h(30),
+      remainingMinutes: h(30),
+      uninvoicedOvertimeMinutes: 0,
       uninvoicedOvertimeSek: 0,
     });
   });
@@ -27,51 +32,55 @@ describe("summarizeCustomer", () => {
   it("shows a customer without a bank as none", () => {
     expect(summarizeCustomer({ ...base, banks: [] })).toMatchObject({
       status: "none",
-      purchasedHours: 0,
+      purchasedMinutes: 0,
     });
   });
 
-  it("counts hours left across banks and what was used", () => {
+  it("counts the exact time left across banks and what was used", () => {
     const result = summarizeCustomer({
       ...base,
       banks: [
         { id: "b1", hours: 30, purchasedAt: "2026-01-01" },
         { id: "b2", hours: 10, purchasedAt: "2026-02-01" },
       ],
-      entries: [{ id: "e1", workDate: "2026-03-01", billedHours: 12 }],
+      entries: [{ id: "e1", workDate: "2026-03-01", minutesWorked: h(12, 10) }],
     });
 
-    expect(result).toMatchObject({ purchasedHours: 40, remainingHours: 28, status: "ok" });
+    expect(result).toMatchObject({
+      purchasedMinutes: h(40),
+      remainingMinutes: h(27, 50),
+      status: "ok",
+    });
   });
 
   it("shows overtime with its price at the customer's rate, ex moms", () => {
     const result = summarizeCustomer({
       ...base,
-      entries: [{ id: "e1", workDate: "2026-03-01", billedHours: 33 }],
+      entries: [{ id: "e1", workDate: "2026-03-01", minutesWorked: h(31, 10) }],
     });
 
     expect(result).toMatchObject({
       status: "overtime",
-      remainingHours: 0,
-      uninvoicedOvertimeHours: 3,
-      uninvoicedOvertimeSek: 3750,
+      remainingMinutes: 0,
+      uninvoicedOvertimeMinutes: h(1, 10),
+      uninvoicedOvertimeSek: 1458,
     });
   });
 
   it("does not call it overtime once the overtime is invoiced", () => {
     const result = summarizeCustomer({
       ...base,
-      entries: [{ id: "e1", workDate: "2026-03-01", billedHours: 33 }],
-      invoices: [{ hours: 3, invoicedThrough: "2026-03-31" }],
+      entries: [{ id: "e1", workDate: "2026-03-01", minutesWorked: h(33) }],
+      invoices: [{ minutes: h(3), invoicedThrough: "2026-03-31" }],
     });
 
-    expect(result).toMatchObject({ status: "empty", uninvoicedOvertimeHours: 0 });
+    expect(result).toMatchObject({ status: "empty", uninvoicedOvertimeMinutes: 0 });
   });
 
   it("reports a customer whose invoices exceed their overtime as an error, not a crash", () => {
     const result = summarizeCustomer({
       ...base,
-      invoices: [{ hours: 5, invoicedThrough: "2026-03-31" }],
+      invoices: [{ minutes: h(5), invoicedThrough: "2026-03-31" }],
     });
 
     expect(result).toMatchObject({ status: "error", name: "Acme AB" });
@@ -79,36 +88,38 @@ describe("summarizeCustomer", () => {
 });
 
 describe("statusOf", () => {
-  const settled = { hasBanks: true, uninvoicedOvertimeHours: 0, thresholdHours: 5 };
+  const settled = { hasBanks: true, uninvoicedOvertimeMinutes: 0, thresholdHours: 5 };
 
   it.each([
-    [6, "ok"],
-    [5, "low"],
+    [h(6), "ok"],
+    [h(5, 1), "ok"],
+    [h(5), "low"],
+    [h(1), "low"],
     [1, "low"],
     [0, "empty"],
-  ])("with %d hours left and a threshold of 5 it is %s", (remainingHours, expected) => {
-    expect(statusOf({ ...settled, remainingHours })).toBe(expected);
+  ])("with %d minutes left and a threshold of 5 h it is %s", (remainingMinutes, expected) => {
+    expect(statusOf({ ...settled, remainingMinutes })).toBe(expected);
   });
 
-  it("is ok at exactly one above the threshold and low exactly on it", () => {
-    expect(statusOf({ ...settled, remainingHours: 6 })).toBe("ok");
-    expect(statusOf({ ...settled, remainingHours: 5 })).toBe("low");
+  it("is ok one minute above the threshold and low exactly on it", () => {
+    expect(statusOf({ ...settled, remainingMinutes: h(5, 1) })).toBe("ok");
+    expect(statusOf({ ...settled, remainingMinutes: h(5) })).toBe("low");
   });
 
   it("with a threshold of 0 is never low, only ok or empty", () => {
-    expect(statusOf({ ...settled, thresholdHours: 0, remainingHours: 1 })).toBe("ok");
-    expect(statusOf({ ...settled, thresholdHours: 0, remainingHours: 0 })).toBe("empty");
+    expect(statusOf({ ...settled, thresholdHours: 0, remainingMinutes: 1 })).toBe("ok");
+    expect(statusOf({ ...settled, thresholdHours: 0, remainingMinutes: 0 })).toBe("empty");
   });
 
   it("puts overtime before everything else", () => {
-    expect(statusOf({ ...settled, remainingHours: 0, uninvoicedOvertimeHours: 2 })).toBe(
+    expect(statusOf({ ...settled, remainingMinutes: 0, uninvoicedOvertimeMinutes: 1 })).toBe(
       "overtime",
     );
     expect(
       statusOf({
         hasBanks: false,
-        remainingHours: 0,
-        uninvoicedOvertimeHours: 2,
+        remainingMinutes: 0,
+        uninvoicedOvertimeMinutes: h(2),
         thresholdHours: 5,
       }),
     ).toBe("overtime");
@@ -118,8 +129,8 @@ describe("statusOf", () => {
     expect(
       statusOf({
         hasBanks: false,
-        remainingHours: 0,
-        uninvoicedOvertimeHours: 0,
+        remainingMinutes: 0,
+        uninvoicedOvertimeMinutes: 0,
         thresholdHours: 5,
       }),
     ).toBe("none");

@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
 import { relations } from "#/db/relations.ts";
 import * as tables from "#/db/schema.ts";
-import { billedHoursFor } from "#/server/ledger.ts";
+import { overtimeAmountSek } from "#/server/ledger.ts";
 
 const client = new PGlite();
 const db = drizzle({ client, relations });
@@ -61,12 +61,11 @@ async function newTimebank(customerId: string) {
   return row;
 }
 
-function entryValues(customerId: string, minutesWorked: number, billedHours: number) {
+function entryValues(customerId: string, minutesWorked: number) {
   return {
     customerId,
     workDate: "2026-01-05",
     minutesWorked,
-    billedHours,
     description: "Bygger startsidan",
     createdBy: "user-1",
   };
@@ -134,52 +133,26 @@ describe("timebank", () => {
 });
 
 describe("time entry", () => {
-  it.each([1, 59, 60, 61, 119, 120, 121, 190, 600])(
-    "accepts %i minutes billed as the ledger bills them",
-    async (minutes) => {
-      const { id } = await newCustomer();
-
-      const [created] = await db
-        .insert(tables.timeEntry)
-        .values(entryValues(id, minutes, billedHoursFor(minutes)))
-        .returning();
-
-      expect(created?.billedHours).toBe(billedHoursFor(minutes));
-    },
-  );
-
-  it.each([1, 59, 60, 61, 119, 120, 121, 190, 600])(
-    "rejects %i minutes billed one hour too few",
-    async (minutes) => {
-      const { id } = await newCustomer();
-
-      expect(
-        await violation(
-          db.insert(tables.timeEntry).values(entryValues(id, minutes, billedHoursFor(minutes) - 1)),
-        ),
-      ).toBe("time_entry_billed_hours_rounded_up");
-    },
-  );
-
-  it.each([1, 60, 61, 190])("rejects %i minutes billed one hour too many", async (minutes) => {
+  // Work is drawn from the banks to the exact minute, so only the minutes are stored.
+  it.each([1, 59, 60, 61, 130, 190, 600])("stores %i minutes as they are", async (minutes) => {
     const { id } = await newCustomer();
 
-    expect(
-      await violation(
-        db.insert(tables.timeEntry).values(entryValues(id, minutes, billedHoursFor(minutes) + 1)),
-      ),
-    ).toBe("time_entry_billed_hours_rounded_up");
+    const [created] = await db
+      .insert(tables.timeEntry)
+      .values(entryValues(id, minutes))
+      .returning();
+
+    expect(created?.minutesWorked).toBe(minutes);
+    expect(created?.billedHours).toBeNull();
   });
 
   it("rejects zero and negative minutes", async () => {
     const { id } = await newCustomer();
 
-    expect(await violation(db.insert(tables.timeEntry).values(entryValues(id, 0, 0)))).toBe(
+    expect(await violation(db.insert(tables.timeEntry).values(entryValues(id, 0)))).toBe(
       "time_entry_minutes_positive",
     );
-    // Postgres rounds (-60 + 59) / 60 to 0, so 0 is the billed value that matches the rounding
-    // rule. That leaves only the minutes rule to reject it.
-    expect(await violation(db.insert(tables.timeEntry).values(entryValues(id, -60, 0)))).toBe(
+    expect(await violation(db.insert(tables.timeEntry).values(entryValues(id, -60)))).toBe(
       "time_entry_minutes_positive",
     );
   });
@@ -189,7 +162,7 @@ describe("time entry", () => {
 
     expect(
       await violation(
-        db.insert(tables.timeEntry).values({ ...entryValues(id, 60, 1), description: "  " }),
+        db.insert(tables.timeEntry).values({ ...entryValues(id, 60), description: "  " }),
       ),
     ).toBe("time_entry_description_not_blank");
   });
@@ -199,7 +172,7 @@ describe("time entry", () => {
 
     const [created] = await db
       .insert(tables.timeEntry)
-      .values({ ...entryValues(id, 60, 1), workDate: "2026-03-29" })
+      .values({ ...entryValues(id, 60), workDate: "2026-03-29" })
       .returning();
 
     expect(created?.workDate).toBe("2026-03-29");
@@ -210,14 +183,14 @@ describe("overtime invoice", () => {
   function invoiceValues(customerId: string) {
     return {
       customerId,
-      hours: 3,
+      minutes: 70,
       rateSek: 1250,
-      amountSek: 3750,
+      amountSek: 1458,
       invoicedThrough: "2026-01-31",
     };
   }
 
-  it("accepts an amount of hours times rate", async () => {
+  it("accepts an amount billed by the minute, as the ledger prices it", async () => {
     const { id } = await newCustomer();
 
     const [created] = await db
@@ -225,35 +198,83 @@ describe("overtime invoice", () => {
       .values({ ...invoiceValues(id), invoiceRef: "2026-0042" })
       .returning();
 
-    expect(created?.amountSek).toBe(3750);
+    expect(created?.amountSek).toBe(overtimeAmountSek(70, 1250));
+    expect(created?.minutes).toBe(70);
     expect(created?.invoicedThrough).toBe("2026-01-31");
   });
 
-  it("rejects an amount that is not hours times rate", async () => {
+  it.each([1, 3, 59, 70, 130, 600])(
+    "agrees with the ledger on the price of %i minutes",
+    async (minutes) => {
+      const { id } = await newCustomer();
+      const amountSek = overtimeAmountSek(minutes, 1250);
+
+      const [created] = await db
+        .insert(tables.overtimeInvoice)
+        .values({ ...invoiceValues(id), minutes, amountSek })
+        .returning();
+
+      expect(created?.amountSek).toBe(amountSek);
+    },
+  );
+
+  it.each([1457, 1459, 2500])("rejects %i SEK for 70 minutes at 1250 SEK/h", async (amountSek) => {
     const { id } = await newCustomer();
 
     expect(
       await violation(
-        db.insert(tables.overtimeInvoice).values({ ...invoiceValues(id), amountSek: 3749 }),
+        db.insert(tables.overtimeInvoice).values({ ...invoiceValues(id), amountSek }),
       ),
-    ).toBe("overtime_invoice_amount_is_hours_times_rate");
+    ).toBe("overtime_invoice_amount_is_minutes_times_rate");
   });
 
-  it("rejects zero hours and a negative rate", async () => {
+  it("rejects zero minutes and a negative rate", async () => {
     const { id } = await newCustomer();
 
-    expect(
-      await violation(
-        db.insert(tables.overtimeInvoice).values({ ...invoiceValues(id), hours: 0, amountSek: 0 }),
-      ),
-    ).toBe("overtime_invoice_hours_positive");
     expect(
       await violation(
         db
           .insert(tables.overtimeInvoice)
-          .values({ ...invoiceValues(id), rateSek: -1, amountSek: -3 }),
+          .values({ ...invoiceValues(id), minutes: 0, amountSek: 0 }),
+      ),
+    ).toBe("overtime_invoice_minutes_positive");
+    // (60 * -1 + 30) / 60 truncates to 0, so only the rate rule rejects it.
+    expect(
+      await violation(
+        db
+          .insert(tables.overtimeInvoice)
+          .values({ ...invoiceValues(id), minutes: 60, rateSek: -1, amountSek: 0 }),
       ),
     ).toBe("overtime_invoice_rate_not_negative");
+  });
+
+  it("still accepts an invoice in whole hours, as the code before this change writes it", async () => {
+    const { id } = await newCustomer();
+
+    const [created] = await db
+      .insert(tables.overtimeInvoice)
+      .values({
+        customerId: id,
+        hours: 2,
+        rateSek: 1250,
+        amountSek: 2500,
+        invoicedThrough: "2026-01-31",
+      })
+      .returning();
+
+    expect(created?.minutes).toBeNull();
+  });
+
+  it("rejects an invoice with neither minutes nor hours", async () => {
+    const { id } = await newCustomer();
+
+    expect(
+      await violation(
+        db
+          .insert(tables.overtimeInvoice)
+          .values({ customerId: id, rateSek: 1250, amountSek: 0, invoicedThrough: "2026-01-31" }),
+      ),
+    ).toBe("overtime_invoice_has_time");
   });
 });
 
@@ -322,7 +343,7 @@ describe("money history is never deleted with the customer", () => {
 
   it("refuses to delete a customer that has a time entry", async () => {
     const { id } = await newCustomer();
-    await db.insert(tables.timeEntry).values(entryValues(id, 60, 1));
+    await db.insert(tables.timeEntry).values(entryValues(id, 60));
 
     expect(await violation(db.delete(tables.customer).where(eq(tables.customer.id, id)))).toBe(
       "time_entry_customer_id_customer_id_fkey",
@@ -333,7 +354,7 @@ describe("money history is never deleted with the customer", () => {
     const { id } = await newCustomer();
     await db.insert(tables.overtimeInvoice).values({
       customerId: id,
-      hours: 1,
+      minutes: 60,
       rateSek: 1250,
       amountSek: 1250,
       invoicedThrough: "2026-01-31",
@@ -407,7 +428,7 @@ describe("user", () => {
 
     expect(
       await violation(
-        db.insert(tables.timeEntry).values({ ...entryValues(id, 60, 1), createdBy: "nobody" }),
+        db.insert(tables.timeEntry).values({ ...entryValues(id, 60), createdBy: "nobody" }),
       ),
     ).toBe("time_entry_created_by_user_id_fkey");
   });
@@ -420,7 +441,7 @@ describe("user", () => {
       .returning();
     await db
       .insert(tables.timeEntry)
-      .values({ ...entryValues(customerId, 60, 1), createdBy: author!.id });
+      .values({ ...entryValues(customerId, 60), createdBy: author!.id });
 
     expect(await violation(db.delete(tables.user).where(eq(tables.user.id, author!.id)))).toBe(
       "time_entry_created_by_user_id_fkey",

@@ -38,6 +38,10 @@ describe("formatDuration", () => {
     [45, "45 min"],
     [1, "1 min"],
     [1440, "24 h"],
+    [600, "10 h"],
+    [1565, "26 h 5 min"],
+    // Nothing left of a timbank reads as hours: "0 h av 10 h".
+    [0, "0 h"],
   ])("formats %d minutes as %s", (minutes, expected) => {
     expect(formatDuration(minutes)).toBe(expected);
   });

@@ -4,209 +4,205 @@ import {
   alertsToSend,
   allocate,
   balance,
-  billedHoursFor,
   isLocked,
   latestInvoicedThrough,
+  overtimeAmountSek,
   type Bank,
   type OvertimeInvoice,
   type WorkEntry,
 } from "./ledger.ts";
 
+/** Hours as minutes, so the cases read like the work they describe. */
+function h(hours: number, minutes = 0): number {
+  return hours * 60 + minutes;
+}
+
 function bank(id: string, hours: number, purchasedAt: string): Bank {
   return { id, hours, purchasedAt };
 }
 
-function entry(id: string, workDate: string, billedHours: number): WorkEntry {
-  return { id, workDate, billedHours };
+function entry(id: string, workDate: string, minutesWorked: number): WorkEntry {
+  return { id, workDate, minutesWorked };
 }
 
-function invoice(hours: number, invoicedThrough: string): OvertimeInvoice {
-  return { hours, invoicedThrough };
+function invoice(minutes: number, invoicedThrough: string): OvertimeInvoice {
+  return { minutes, invoicedThrough };
 }
-
-describe("billedHoursFor", () => {
-  it.each([
-    [1, 1],
-    [59, 1],
-    [60, 1],
-    [61, 2],
-    [120, 2],
-    [121, 3],
-    [190, 4], // 3 h 10 min is billed as 4 h
-  ])("bills %i minutes as %i hours", (minutes, hours) => {
-    expect(billedHoursFor(minutes)).toBe(hours);
-  });
-
-  it.each([0, -1, -60])("rejects %i minutes", (minutes) => {
-    expect(() => billedHoursFor(minutes)).toThrow(RangeError);
-  });
-
-  it.each([0.5, 59.9, Number.NaN, Number.POSITIVE_INFINITY])("rejects %s minutes", (minutes) => {
-    expect(() => billedHoursFor(minutes)).toThrow(RangeError);
-  });
-});
 
 describe("allocate", () => {
-  it("draws an entry from a bank that has enough hours", () => {
-    const result = allocate([bank("b1", 30, "2026-01-01")], [entry("e1", "2026-01-05", 4)]);
+  it("draws the exact time worked: 2 h 10 min takes 2 h 10 min, not 3 h", () => {
+    const result = allocate([bank("b1", 30, "2026-01-01")], [entry("e1", "2026-01-05", h(2, 10))]);
 
     expect(result.entries).toEqual([
-      { entryId: "e1", fromBanks: [{ bankId: "b1", hours: 4 }], overtimeHours: 0 },
+      { entryId: "e1", fromBanks: [{ bankId: "b1", minutes: h(2, 10) }], overtimeMinutes: 0 },
     ]);
-    expect(result.banks).toEqual([{ bankId: "b1", hours: 30, usedHours: 4, remainingHours: 26 }]);
-    expect(result.overtimeHours).toBe(0);
+    expect(result.banks).toEqual([
+      { bankId: "b1", hours: 30, usedMinutes: h(2, 10), remainingMinutes: h(27, 50) },
+    ]);
+    expect(result.overtimeMinutes).toBe(0);
+  });
+
+  it.each([
+    [1, h(9, 59)],
+    [59, h(9, 1)],
+    [60, h(9)],
+    [61, h(8, 59)],
+  ])("draws %i minutes from a 10 h bank, leaving %i minutes", (minutes, left) => {
+    const result = allocate([bank("b1", 10, "2026-01-01")], [entry("e1", "2026-01-05", minutes)]);
+
+    expect(result.banks[0]?.remainingMinutes).toBe(left);
   });
 
   it("uses a bank down to exactly zero without overtime", () => {
-    const result = allocate([bank("b1", 4, "2026-01-01")], [entry("e1", "2026-01-05", 4)]);
+    const result = allocate([bank("b1", 4, "2026-01-01")], [entry("e1", "2026-01-05", h(4))]);
 
-    expect(result.banks[0]?.remainingHours).toBe(0);
-    expect(result.overtimeHours).toBe(0);
+    expect(result.banks[0]?.remainingMinutes).toBe(0);
+    expect(result.overtimeMinutes).toBe(0);
   });
 
-  it("makes one hour of overtime when an entry is one hour too big", () => {
-    const result = allocate([bank("b1", 4, "2026-01-01")], [entry("e1", "2026-01-05", 5)]);
+  it("makes one minute of overtime when an entry is one minute too big", () => {
+    const result = allocate([bank("b1", 4, "2026-01-01")], [entry("e1", "2026-01-05", h(4, 1))]);
 
     expect(result.entries[0]).toEqual({
       entryId: "e1",
-      fromBanks: [{ bankId: "b1", hours: 4 }],
-      overtimeHours: 1,
+      fromBanks: [{ bankId: "b1", minutes: h(4) }],
+      overtimeMinutes: 1,
     });
-    expect(result.overtimeHours).toBe(1);
+    expect(result.overtimeMinutes).toBe(1);
   });
 
   it("treats all of an entry as overtime when there is no bank", () => {
-    const result = allocate([], [entry("e1", "2026-01-05", 3)]);
+    const result = allocate([], [entry("e1", "2026-01-05", h(3, 10))]);
 
-    expect(result.entries).toEqual([{ entryId: "e1", fromBanks: [], overtimeHours: 3 }]);
-    expect(result.overtimeHours).toBe(3);
+    expect(result.entries).toEqual([{ entryId: "e1", fromBanks: [], overtimeMinutes: h(3, 10) }]);
+    expect(result.overtimeMinutes).toBe(h(3, 10));
   });
 
   it("returns nothing for no entries", () => {
     const result = allocate([bank("b1", 10, "2026-01-01")], []);
 
     expect(result.entries).toEqual([]);
-    expect(result.overtimeHours).toBe(0);
-    expect(result.banks[0]?.remainingHours).toBe(10);
+    expect(result.overtimeMinutes).toBe(0);
+    expect(result.banks[0]?.remainingMinutes).toBe(h(10));
   });
 
-  it("splits one entry across two banks, oldest first", () => {
+  it("splits one entry across two banks by the minute, oldest first", () => {
     const result = allocate(
       [bank("b2", 20, "2026-02-01"), bank("b1", 3, "2026-01-01")],
-      [entry("e1", "2026-02-10", 5)],
+      [entry("e1", "2026-02-10", h(4, 30))],
     );
 
     expect(result.entries[0]).toEqual({
       entryId: "e1",
       fromBanks: [
-        { bankId: "b1", hours: 3 },
-        { bankId: "b2", hours: 2 },
+        { bankId: "b1", minutes: h(3) },
+        { bankId: "b2", minutes: h(1, 30) },
       ],
-      overtimeHours: 0,
+      overtimeMinutes: 0,
     });
     expect(result.banks).toEqual([
-      { bankId: "b1", hours: 3, usedHours: 3, remainingHours: 0 },
-      { bankId: "b2", hours: 20, usedHours: 2, remainingHours: 18 },
+      { bankId: "b1", hours: 3, usedMinutes: h(3), remainingMinutes: 0 },
+      { bankId: "b2", hours: 20, usedMinutes: h(1, 30), remainingMinutes: h(18, 30) },
     ]);
   });
 
   it("splits an entry across two banks and still has overtime when both run out", () => {
     const result = allocate(
       [bank("b1", 2, "2026-01-01"), bank("b2", 2, "2026-01-02")],
-      [entry("e1", "2026-01-10", 7)],
+      [entry("e1", "2026-01-10", h(6, 45))],
     );
 
     expect(result.entries[0]?.fromBanks).toEqual([
-      { bankId: "b1", hours: 2 },
-      { bankId: "b2", hours: 2 },
+      { bankId: "b1", minutes: h(2) },
+      { bankId: "b2", minutes: h(2) },
     ]);
-    expect(result.entries[0]?.overtimeHours).toBe(3);
+    expect(result.entries[0]?.overtimeMinutes).toBe(h(2, 45));
   });
 
   it("does not draw from a bank bought after the work date", () => {
-    const result = allocate([bank("b1", 30, "2026-03-01")], [entry("e1", "2026-02-20", 4)]);
+    const result = allocate([bank("b1", 30, "2026-03-01")], [entry("e1", "2026-02-20", h(4))]);
 
-    expect(result.entries[0]).toEqual({ entryId: "e1", fromBanks: [], overtimeHours: 4 });
-    expect(result.banks[0]?.remainingHours).toBe(30);
+    expect(result.entries[0]).toEqual({ entryId: "e1", fromBanks: [], overtimeMinutes: h(4) });
+    expect(result.banks[0]?.remainingMinutes).toBe(h(30));
   });
 
   it("lets a bank bought on the work date cover that day", () => {
-    const result = allocate([bank("b1", 30, "2026-03-01")], [entry("e1", "2026-03-01", 4)]);
+    const result = allocate([bank("b1", 30, "2026-03-01")], [entry("e1", "2026-03-01", h(4))]);
 
-    expect(result.entries[0]?.overtimeHours).toBe(0);
-    expect(result.banks[0]?.usedHours).toBe(4);
+    expect(result.entries[0]?.overtimeMinutes).toBe(0);
+    expect(result.banks[0]?.usedMinutes).toBe(h(4));
   });
 
   it("never lets a later bank cover earlier overtime", () => {
     const result = allocate(
       [bank("b1", 4, "2026-01-01"), bank("b2", 30, "2026-02-01")],
-      [entry("early", "2026-01-10", 6), entry("late", "2026-02-10", 3)],
+      [entry("early", "2026-01-10", h(6, 20)), entry("late", "2026-02-10", h(3))],
     );
 
-    // Two hours of overtime on 10 January stay overtime, even though b2 is bought afterwards.
+    // 2 h 20 min of overtime on 10 January stays overtime, even though b2 is bought afterwards.
     expect(result.entries[0]).toEqual({
       entryId: "early",
-      fromBanks: [{ bankId: "b1", hours: 4 }],
-      overtimeHours: 2,
+      fromBanks: [{ bankId: "b1", minutes: h(4) }],
+      overtimeMinutes: h(2, 20),
     });
     // The new bank starts full for later work.
     expect(result.entries[1]).toEqual({
       entryId: "late",
-      fromBanks: [{ bankId: "b2", hours: 3 }],
-      overtimeHours: 0,
+      fromBanks: [{ bankId: "b2", minutes: h(3) }],
+      overtimeMinutes: 0,
     });
-    expect(result.banks[1]?.remainingHours).toBe(27);
-    expect(result.overtimeHours).toBe(2);
+    expect(result.banks[1]?.remainingMinutes).toBe(h(27));
+    expect(result.overtimeMinutes).toBe(h(2, 20));
   });
 
   it("handles work dated before a bank was bought, while an older bank still has hours", () => {
     const result = allocate(
       [bank("b1", 10, "2026-01-01"), bank("b2", 10, "2026-02-01")],
-      [entry("e1", "2026-01-20", 3)],
+      [entry("e1", "2026-01-20", h(3))],
     );
 
-    expect(result.entries[0]?.fromBanks).toEqual([{ bankId: "b1", hours: 3 }]);
-    expect(result.banks[1]?.usedHours).toBe(0);
+    expect(result.entries[0]?.fromBanks).toEqual([{ bankId: "b1", minutes: h(3) }]);
+    expect(result.banks[1]?.usedMinutes).toBe(0);
   });
 
   it("allocates by work date, not by the order the entries are given", () => {
     // The 5 h entry is dated first, so it takes the bank's 5 hours. The later 1 h entry is overtime.
     const result = allocate(
       [bank("b1", 5, "2026-01-01")],
-      [entry("later", "2026-01-20", 1), entry("earlier", "2026-01-10", 5)],
+      [entry("later", "2026-01-20", h(1)), entry("earlier", "2026-01-10", h(5))],
     );
 
     expect(result.entries.map((e) => e.entryId)).toEqual(["earlier", "later"]);
-    expect(result.entries[0]?.overtimeHours).toBe(0);
-    expect(result.entries[1]?.overtimeHours).toBe(1);
+    expect(result.entries[0]?.overtimeMinutes).toBe(0);
+    expect(result.entries[1]?.overtimeMinutes).toBe(h(1));
   });
 
   it("keeps the given order for entries on the same date", () => {
     const result = allocate(
       [bank("b1", 4, "2026-01-01")],
-      [entry("first", "2026-01-10", 3), entry("second", "2026-01-10", 3)],
+      [entry("first", "2026-01-10", h(3)), entry("second", "2026-01-10", h(3))],
     );
 
     expect(result.entries.map((e) => e.entryId)).toEqual(["first", "second"]);
-    expect(result.entries[0]?.overtimeHours).toBe(0);
-    expect(result.entries[1]?.overtimeHours).toBe(2);
+    expect(result.entries[0]?.overtimeMinutes).toBe(0);
+    expect(result.entries[1]?.overtimeMinutes).toBe(h(2));
   });
 
   it("keeps the given order for banks bought on the same date", () => {
     const result = allocate(
       [bank("a", 2, "2026-01-01"), bank("b", 2, "2026-01-01")],
-      [entry("e1", "2026-01-10", 3)],
+      [entry("e1", "2026-01-10", h(3))],
     );
 
     expect(result.entries[0]?.fromBanks).toEqual([
-      { bankId: "a", hours: 2 },
-      { bankId: "b", hours: 1 },
+      { bankId: "a", minutes: h(2) },
+      { bankId: "b", minutes: h(1) },
     ]);
   });
 
   it("does not change its inputs", () => {
     const banks = [bank("b2", 5, "2026-02-01"), bank("b1", 5, "2026-01-01")];
-    const entries = [entry("e2", "2026-02-05", 1), entry("e1", "2026-01-05", 1)];
+    const entries = [entry("e2", "2026-02-05", 60), entry("e1", "2026-01-05", 60)];
 
     allocate(banks, entries);
 
@@ -218,17 +214,42 @@ describe("allocate", () => {
     expect(() => allocate([bank("b1", hours, "2026-01-01")], [])).toThrow(RangeError);
   });
 
-  it.each([0, -1, 1.5])("rejects an entry billed %s hours", (billedHours) => {
-    expect(() => allocate([], [entry("e1", "2026-01-01", billedHours)])).toThrow(RangeError);
-  });
+  it.each([0, -1, -60, 0.5, 59.9, Number.NaN, Number.POSITIVE_INFINITY])(
+    "rejects an entry of %s minutes",
+    (minutes) => {
+      expect(() => allocate([], [entry("e1", "2026-01-01", minutes)])).toThrow(RangeError);
+    },
+  );
 
   it.each(["2026-1-5", "2026/01/05", "05-01-2026", "2026-01-05T10:00:00Z", ""])(
     "rejects the date %j",
     (date) => {
       expect(() => allocate([bank("b1", 5, date)], [])).toThrow(RangeError);
-      expect(() => allocate([], [entry("e1", date, 1)])).toThrow(RangeError);
+      expect(() => allocate([], [entry("e1", date, 60)])).toThrow(RangeError);
     },
   );
+});
+
+describe("overtimeAmountSek", () => {
+  it.each([
+    [h(2), 1250, 2500],
+    [h(1, 10), 1250, 1458], // 1458.33 rounds down
+    [h(0, 30), 1250, 625],
+    [1, 1250, 21], // 20.83 rounds up
+    [3, 1250, 63], // 62.5 rounds half up
+    [h(3), 0, 0],
+  ])("prices %i minutes at %i SEK/h as %i SEK", (minutes, rateSek, amount) => {
+    expect(overtimeAmountSek(minutes, rateSek)).toBe(amount);
+  });
+
+  it.each([
+    [-1, 1250],
+    [1.5, 1250],
+    [60, -1],
+    [60, 12.5],
+  ])("rejects %s minutes at %s SEK/h", (minutes, rateSek) => {
+    expect(() => overtimeAmountSek(minutes, rateSek)).toThrow(RangeError);
+  });
 });
 
 describe("balance", () => {
@@ -241,60 +262,60 @@ describe("balance", () => {
     });
 
     expect(result).toMatchObject({
-      purchasedHours: 30,
-      usedHours: 0,
-      remainingHours: 30,
-      overtimeHours: 0,
-      invoicedOvertimeHours: 0,
-      uninvoicedOvertimeHours: 0,
+      purchasedMinutes: h(30),
+      usedMinutes: 0,
+      remainingMinutes: h(30),
+      overtimeMinutes: 0,
+      invoicedOvertimeMinutes: 0,
+      uninvoicedOvertimeMinutes: 0,
       uninvoicedOvertimeSek: 0,
     });
   });
 
-  it("subtracts the billed hours of a 3 h 10 min entry as 4 hours", () => {
+  it("subtracts a 3 h 10 min entry as exactly 3 h 10 min", () => {
     const result = balance({
       banks: [bank("b1", 30, "2026-01-01")],
-      entries: [entry("e1", "2026-01-05", billedHoursFor(190))],
+      entries: [entry("e1", "2026-01-05", h(3, 10))],
       invoices: [],
       hourlyRateSek: 1250,
     });
 
-    expect(result.usedHours).toBe(4);
-    expect(result.remainingHours).toBe(26);
+    expect(result.usedMinutes).toBe(h(3, 10));
+    expect(result.remainingMinutes).toBe(h(26, 50));
   });
 
-  it("sums remaining hours over several banks", () => {
+  it("sums remaining time over several banks", () => {
     const result = balance({
       banks: [bank("b1", 10, "2026-01-01"), bank("b2", 20, "2026-02-01")],
-      entries: [entry("e1", "2026-02-05", 12)],
+      entries: [entry("e1", "2026-02-05", h(12, 15))],
       invoices: [],
       hourlyRateSek: 1250,
     });
 
-    expect(result.purchasedHours).toBe(30);
-    expect(result.usedHours).toBe(12);
-    expect(result.remainingHours).toBe(18);
-    expect(result.banks.map((b) => b.remainingHours)).toEqual([0, 18]);
+    expect(result.purchasedMinutes).toBe(h(30));
+    expect(result.usedMinutes).toBe(h(12, 15));
+    expect(result.remainingMinutes).toBe(h(17, 45));
+    expect(result.banks.map((b) => b.remainingMinutes)).toEqual([0, h(17, 45)]);
   });
 
-  it("prices uninvoiced overtime at the hourly rate in whole SEK", () => {
+  it("prices uninvoiced overtime by the minute, in whole SEK", () => {
     const result = balance({
       banks: [bank("b1", 4, "2026-01-01")],
-      entries: [entry("e1", "2026-01-05", 6)],
+      entries: [entry("e1", "2026-01-05", h(5, 10))],
       invoices: [],
       hourlyRateSek: 1250,
     });
 
-    expect(result.remainingHours).toBe(0);
-    expect(result.overtimeHours).toBe(2);
-    expect(result.uninvoicedOvertimeHours).toBe(2);
-    expect(result.uninvoicedOvertimeSek).toBe(2500);
+    expect(result.remainingMinutes).toBe(0);
+    expect(result.overtimeMinutes).toBe(h(1, 10));
+    expect(result.uninvoicedOvertimeMinutes).toBe(h(1, 10));
+    expect(result.uninvoicedOvertimeSek).toBe(1458);
   });
 
   it("uses the rate it is given, not a fixed one", () => {
     const result = balance({
       banks: [],
-      entries: [entry("e1", "2026-01-05", 3)],
+      entries: [entry("e1", "2026-01-05", h(3))],
       invoices: [],
       hourlyRateSek: 1000,
     });
@@ -305,48 +326,48 @@ describe("balance", () => {
   it("subtracts invoiced overtime from what is still to invoice", () => {
     const result = balance({
       banks: [bank("b1", 4, "2026-01-01")],
-      entries: [entry("e1", "2026-01-05", 6), entry("e2", "2026-02-05", 3)],
-      invoices: [invoice(2, "2026-01-31")],
+      entries: [entry("e1", "2026-01-05", h(6)), entry("e2", "2026-02-05", h(3, 30))],
+      invoices: [invoice(h(2), "2026-01-31")],
       hourlyRateSek: 1250,
     });
 
-    expect(result.overtimeHours).toBe(5);
-    expect(result.invoicedOvertimeHours).toBe(2);
-    expect(result.uninvoicedOvertimeHours).toBe(3);
-    expect(result.uninvoicedOvertimeSek).toBe(3750);
+    expect(result.overtimeMinutes).toBe(h(5, 30));
+    expect(result.invoicedOvertimeMinutes).toBe(h(2));
+    expect(result.uninvoicedOvertimeMinutes).toBe(h(3, 30));
+    expect(result.uninvoicedOvertimeSek).toBe(4375);
   });
 
   it("owes nothing when all overtime is invoiced", () => {
     const result = balance({
       banks: [],
-      entries: [entry("e1", "2026-01-05", 2)],
-      invoices: [invoice(2, "2026-01-31")],
+      entries: [entry("e1", "2026-01-05", h(2, 5))],
+      invoices: [invoice(h(2, 5), "2026-01-31")],
       hourlyRateSek: 1250,
     });
 
-    expect(result.uninvoicedOvertimeHours).toBe(0);
+    expect(result.uninvoicedOvertimeMinutes).toBe(0);
     expect(result.uninvoicedOvertimeSek).toBe(0);
   });
 
   it("keeps old overtime separate when a new bank is bought: the new bank is still full", () => {
     const result = balance({
       banks: [bank("b1", 4, "2026-01-01"), bank("b2", 30, "2026-02-01")],
-      entries: [entry("e1", "2026-01-10", 6)],
+      entries: [entry("e1", "2026-01-10", h(6))],
       invoices: [],
       hourlyRateSek: 1250,
     });
 
-    expect(result.remainingHours).toBe(30);
-    expect(result.overtimeHours).toBe(2);
+    expect(result.remainingMinutes).toBe(h(30));
+    expect(result.overtimeMinutes).toBe(h(2));
     expect(result.uninvoicedOvertimeSek).toBe(2500);
   });
 
   it("refuses to report when more overtime is invoiced than was worked", () => {
     expect(() =>
       balance({
-        banks: [bank("b1", 10, "2026-01-01")],
-        entries: [entry("e1", "2026-01-05", 2)],
-        invoices: [invoice(1, "2026-01-31")],
+        banks: [],
+        entries: [entry("e1", "2026-01-05", h(2, 10))],
+        invoices: [invoice(h(3), "2026-01-31")],
         hourlyRateSek: 1250,
       }),
     ).toThrow(RangeError);
@@ -358,13 +379,13 @@ describe("balance", () => {
     );
   });
 
-  it("rejects an invoice of zero or fractional hours", () => {
-    for (const hours of [0, -1, 1.5]) {
+  it("rejects an invoice of zero or fractional minutes", () => {
+    for (const minutes of [0, -1, 1.5]) {
       expect(() =>
         balance({
           banks: [],
-          entries: [entry("e1", "2026-01-05", 5)],
-          invoices: [invoice(hours, "2026-01-31")],
+          entries: [entry("e1", "2026-01-05", h(5))],
+          invoices: [invoice(minutes, "2026-01-31")],
           hourlyRateSek: 1250,
         }),
       ).toThrow(RangeError);
@@ -375,129 +396,69 @@ describe("balance", () => {
 describe("alertsToSend", () => {
   const threshold = 5;
 
+  function alerts(before: number, after: number, alreadySent: ("low" | "empty")[] = []) {
+    return alertsToSend({
+      remainingMinutesBefore: before,
+      remainingMinutesAfter: after,
+      thresholdHours: threshold,
+      alreadySent,
+    });
+  }
+
   it("sends nothing while the balance stays above the threshold", () => {
-    expect(
-      alertsToSend({
-        remainingBefore: 20,
-        remainingAfter: 16,
-        thresholdHours: threshold,
-        alreadySent: [],
-      }),
-    ).toEqual([]);
+    expect(alerts(h(20), h(16))).toEqual([]);
   });
 
   it("sends 'low' when the balance drops below the threshold", () => {
-    expect(
-      alertsToSend({
-        remainingBefore: 8,
-        remainingAfter: 4,
-        thresholdHours: threshold,
-        alreadySent: [],
-      }),
-    ).toEqual(["low"]);
+    expect(alerts(h(8), h(4, 50))).toEqual(["low"]);
   });
 
   it("sends 'low' when the balance lands exactly on the threshold", () => {
-    expect(
-      alertsToSend({
-        remainingBefore: 8,
-        remainingAfter: 5,
-        thresholdHours: threshold,
-        alreadySent: [],
-      }),
-    ).toEqual(["low"]);
+    expect(alerts(h(8), h(5))).toEqual(["low"]);
   });
 
-  it("sends nothing when the balance is just above the threshold", () => {
-    expect(
-      alertsToSend({
-        remainingBefore: 8,
-        remainingAfter: 6,
-        thresholdHours: threshold,
-        alreadySent: [],
-      }),
-    ).toEqual([]);
+  it("sends nothing when the balance is one minute above the threshold", () => {
+    expect(alerts(h(8), h(5, 1))).toEqual([]);
   });
 
   it("sends nothing when it was already at the threshold before", () => {
-    expect(
-      alertsToSend({
-        remainingBefore: 5,
-        remainingAfter: 3,
-        thresholdHours: threshold,
-        alreadySent: [],
-      }),
-    ).toEqual([]);
+    expect(alerts(h(5), h(3))).toEqual([]);
+  });
+
+  it("sends 'low' when it was one minute above the threshold before", () => {
+    expect(alerts(h(5, 1), h(5))).toEqual(["low"]);
   });
 
   it("sends 'empty' when the balance reaches exactly zero", () => {
-    expect(
-      alertsToSend({
-        remainingBefore: 3,
-        remainingAfter: 0,
-        thresholdHours: threshold,
-        alreadySent: ["low"],
-      }),
-    ).toEqual(["empty"]);
+    expect(alerts(h(3), 0, ["low"])).toEqual(["empty"]);
+  });
+
+  it("sends nothing while a minute is left", () => {
+    expect(alerts(h(3), 1, ["low"])).toEqual([]);
   });
 
   it("sends only 'empty' when one entry jumps from above the threshold to overtime", () => {
-    expect(
-      alertsToSend({
-        remainingBefore: 8,
-        remainingAfter: 0,
-        thresholdHours: threshold,
-        alreadySent: [],
-      }),
-    ).toEqual(["empty"]);
+    expect(alerts(h(8), 0)).toEqual(["empty"]);
   });
 
   it("sends nothing once the customer is already in overtime", () => {
-    expect(
-      alertsToSend({
-        remainingBefore: 0,
-        remainingAfter: 0,
-        thresholdHours: threshold,
-        alreadySent: [],
-      }),
-    ).toEqual([]);
+    expect(alerts(0, 0)).toEqual([]);
   });
 
   it("sends each kind only once", () => {
-    expect(
-      alertsToSend({
-        remainingBefore: 8,
-        remainingAfter: 4,
-        thresholdHours: threshold,
-        alreadySent: ["low"],
-      }),
-    ).toEqual([]);
-    expect(
-      alertsToSend({
-        remainingBefore: 3,
-        remainingAfter: 0,
-        thresholdHours: threshold,
-        alreadySent: ["empty"],
-      }),
-    ).toEqual([]);
+    expect(alerts(h(8), h(4), ["low"])).toEqual([]);
+    expect(alerts(h(3), 0, ["empty"])).toEqual([]);
   });
 
   it("sends nothing when the balance goes up", () => {
-    expect(
-      alertsToSend({
-        remainingBefore: 2,
-        remainingAfter: 32,
-        thresholdHours: threshold,
-        alreadySent: [],
-      }),
-    ).toEqual([]);
+    expect(alerts(h(2), h(32))).toEqual([]);
   });
 
   it("never sends 'low' with a threshold of zero", () => {
     expect(
       alertsToSend({
-        remainingBefore: 3,
-        remainingAfter: 1,
+        remainingMinutesBefore: h(3),
+        remainingMinutesAfter: h(1),
         thresholdHours: 0,
         alreadySent: [],
       }),
@@ -505,16 +466,20 @@ describe("alertsToSend", () => {
   });
 
   it.each([
-    { remainingBefore: -1, remainingAfter: 0, thresholdHours: 5 },
-    { remainingBefore: 4, remainingAfter: 1.5, thresholdHours: 5 },
-    { remainingBefore: 4, remainingAfter: 1, thresholdHours: -1 },
+    { remainingMinutesBefore: -1, remainingMinutesAfter: 0, thresholdHours: 5 },
+    { remainingMinutesBefore: 240, remainingMinutesAfter: 1.5, thresholdHours: 5 },
+    { remainingMinutesBefore: 240, remainingMinutesAfter: 60, thresholdHours: -1 },
   ])("rejects %j", (input) => {
     expect(() => alertsToSend({ ...input, alreadySent: [] })).toThrow(RangeError);
   });
 });
 
 describe("locking", () => {
-  const invoices = [invoice(2, "2026-01-31"), invoice(1, "2026-03-31"), invoice(1, "2026-02-28")];
+  const invoices = [
+    invoice(h(2), "2026-01-31"),
+    invoice(h(1), "2026-03-31"),
+    invoice(h(1), "2026-02-28"),
+  ];
 
   it("finds the latest invoiced date, whatever the order", () => {
     expect(latestInvoicedThrough(invoices)).toBe("2026-03-31");

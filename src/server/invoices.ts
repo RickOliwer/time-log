@@ -14,7 +14,7 @@ import { db } from "#/db/index.ts";
 import { overtimeInvoice } from "#/db/schema.ts";
 import { todayInSweden } from "#/lib/dates.ts";
 import type { invoiceSchema } from "#/lib/schemas/invoice.ts";
-import { loadLedger, type Done, type Refused } from "./customers.ts";
+import { invoiceMinutes, loadLedger, type Done, type Refused } from "./customers.ts";
 import { invoiceCsv } from "./invoice-csv.ts";
 import {
   linesCoveredBy,
@@ -30,7 +30,8 @@ export interface InvoiceRow {
   readonly id: string;
   /** Overtime worked on this date or earlier, and not covered by an earlier invoice, is covered. */
   readonly invoicedThrough: string;
-  readonly hours: number;
+  /** The overtime minutes invoiced. */
+  readonly minutes: number;
   readonly rateSek: number;
   /** SEK ex moms. */
   readonly amountSek: number;
@@ -51,7 +52,7 @@ export async function listInvoices(customerId: string): Promise<readonly Invoice
     .map((row) => ({
       id: row.id,
       invoicedThrough: row.invoicedThrough,
-      hours: row.hours,
+      minutes: invoiceMinutes(row),
       rateSek: row.rateSek,
       amountSek: row.amountSek,
       invoiceRef: row.invoiceRef,
@@ -61,12 +62,17 @@ export async function listInvoices(customerId: string): Promise<readonly Invoice
 }
 
 function describedWork(
-  entryRows: readonly { id: string; workDate: string; billedHours: number; description: string }[],
+  entryRows: readonly {
+    id: string;
+    workDate: string;
+    minutesWorked: number;
+    description: string;
+  }[],
 ): DescribedWork[] {
   return entryRows.map((entry) => ({
     id: entry.id,
     workDate: entry.workDate,
-    billedHours: entry.billedHours,
+    minutesWorked: entry.minutesWorked,
     description: entry.description,
   }));
 }
@@ -101,7 +107,7 @@ export async function createInvoice(
     .insert(overtimeInvoice)
     .values({
       customerId,
-      hours: plan.hours,
+      minutes: plan.minutes,
       rateSek: plan.rateSek,
       amountSek: plan.amountSek,
       invoiceRef: values.invoiceRef,
@@ -115,7 +121,7 @@ export async function createInvoice(
 /**
  * The basis for one recorded invoice as CSV, or null if the customer has no such invoice. The
  * invoice id must belong to the customer, so one customer's invoice can't be fetched through
- * another's. Throws if the work no longer adds up to the invoiced hours: a wrong figure handed
+ * another's. Throws if the work no longer adds up to the invoiced minutes: a wrong figure handed
  * on is worse than an error.
  */
 export async function invoiceCsvFor(
@@ -136,10 +142,11 @@ export async function invoiceCsvFor(
     loaded.ledger.invoices,
     invoice.invoicedThrough,
   );
-  const hours = lines.reduce((sum, line) => sum + line.overtimeHours, 0);
-  if (hours !== invoice.hours) {
+  const minutes = lines.reduce((sum, line) => sum + line.overtimeMinutes, 0);
+  const invoicedMinutes = invoiceMinutes(invoice);
+  if (minutes !== invoicedMinutes) {
     throw new Error(
-      `Invoice ${invoice.id} covers ${invoice.hours} hours but the work shows ${hours}`,
+      `Invoice ${invoice.id} covers ${invoicedMinutes} minutes but the work shows ${minutes}`,
     );
   }
 

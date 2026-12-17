@@ -16,6 +16,7 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table.tsx";
+import { formatDuration } from "#/lib/duration.ts";
 import { formatHours, formatSek } from "#/lib/format.ts";
 import type { PortalView } from "#/server/portal-view.ts";
 
@@ -44,7 +45,7 @@ export function PortalTimebankTable({ timebanks }: { timebanks: PortalView["time
         id: "left",
         header: "Kvar",
         cell: ({ row }) =>
-          `${formatHours(row.original.remainingHours)} av ${formatHours(row.original.hours)}`,
+          `${formatDuration(row.original.remainingMinutes)} av ${formatHours(row.original.hours)}`,
       }),
       column.accessor("priceSek", {
         header: "Pris",

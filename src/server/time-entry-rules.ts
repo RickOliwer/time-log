@@ -26,7 +26,7 @@ function refuse(message: string): RuleResult {
 
 export function checkAddEntry(
   ledger: CustomerLedger,
-  newEntry: Pick<WorkEntry, "workDate" | "billedHours">,
+  newEntry: Pick<WorkEntry, "workDate" | "minutesWorked">,
 ): RuleResult {
   if (isLocked(newEntry.workDate, ledger.invoices))
     return refuse(lockedDateMessage(ledger.invoices));

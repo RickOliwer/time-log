@@ -4,7 +4,7 @@ import { lowBalanceMessages } from "./low-balance-messages.ts";
 
 const base = {
   company: "Kund AB",
-  remainingHours: 4,
+  remainingMinutes: 4 * 60,
   hourlyRateSek: 1250,
   adminUrl: "https://t.example/admin/kunder/1",
   portalUrl: "https://t.example/portal",
@@ -53,7 +53,7 @@ describe("lowBalanceMessages", () => {
   });
 
   it("sends the empty wording for an empty alert", () => {
-    const messages = lowBalanceMessages({ ...base, kinds: ["empty"], remainingHours: 0 });
+    const messages = lowBalanceMessages({ ...base, kinds: ["empty"], remainingMinutes: 0 });
 
     expect(messages.map((message) => message.content.subject)).toEqual([
       "Timbanken är slut: Kund AB",

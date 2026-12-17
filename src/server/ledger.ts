@@ -3,7 +3,8 @@
  * no I/O. Callers pass everything in. Everything here is derived from the banks, the work entries
  * and the overtime invoices, so nothing is stored that could drift out of step.
  *
- * Money and time are whole numbers: hours and SEK (ex moms). Dates are calendar dates as
+ * Money and time are whole numbers: SEK (ex moms) and minutes. Work is drawn from the banks to
+ * the exact minute; banks are bought in whole hours. Dates are calendar dates as
  * `YYYY-MM-DD` strings and are compared as text, which keeps time zones out of it.
  */
 
@@ -24,28 +25,29 @@ export interface Bank {
 export interface WorkEntry {
   readonly id: string;
   readonly workDate: CalendarDate;
-  /** Whole hours billed: every started hour counts. See `billedHoursFor`. */
-  readonly billedHours: number;
+  /** The exact time worked. This is what is drawn from the banks, minute for minute. */
+  readonly minutesWorked: number;
 }
 
 export interface OvertimeInvoice {
-  /** Whole overtime hours this invoice covers. */
-  readonly hours: number;
+  /** The overtime minutes this invoice covers. */
+  readonly minutes: number;
   /** Overtime on this date or earlier is covered by the invoice. */
   readonly invoicedThrough: CalendarDate;
 }
 
 export interface BankUsage {
   readonly bankId: string;
+  /** Hours bought. */
   readonly hours: number;
-  readonly usedHours: number;
-  readonly remainingHours: number;
+  readonly usedMinutes: number;
+  readonly remainingMinutes: number;
 }
 
 export interface EntryAllocation {
   readonly entryId: string;
-  readonly fromBanks: readonly { readonly bankId: string; readonly hours: number }[];
-  readonly overtimeHours: number;
+  readonly fromBanks: readonly { readonly bankId: string; readonly minutes: number }[];
+  readonly overtimeMinutes: number;
 }
 
 export interface Allocation {
@@ -53,16 +55,16 @@ export interface Allocation {
   readonly entries: readonly EntryAllocation[];
   /** Oldest bank first. */
   readonly banks: readonly BankUsage[];
-  readonly overtimeHours: number;
+  readonly overtimeMinutes: number;
 }
 
 export interface Balance {
-  readonly purchasedHours: number;
-  readonly usedHours: number;
-  readonly remainingHours: number;
-  readonly overtimeHours: number;
-  readonly invoicedOvertimeHours: number;
-  readonly uninvoicedOvertimeHours: number;
+  readonly purchasedMinutes: number;
+  readonly usedMinutes: number;
+  readonly remainingMinutes: number;
+  readonly overtimeMinutes: number;
+  readonly invoicedOvertimeMinutes: number;
+  readonly uninvoicedOvertimeMinutes: number;
   /** What the uninvoiced overtime costs, ex moms. */
   readonly uninvoicedOvertimeSek: number;
   readonly banks: readonly BankUsage[];
@@ -89,12 +91,14 @@ function compareDates(a: CalendarDate, b: CalendarDate): number {
 }
 
 /**
- * Every started hour is billed: 60 minutes is 1 hour, 61 minutes is 2, 3 h 10 min is 4.
- * Zero, negative and fractional minutes are rejected.
+ * What overtime costs, in whole SEK ex moms: billed by the minute at the hourly rate, rounded to
+ * the nearest krona (half up). 1 h 10 min at 1250 SEK/h is 1458 SEK. The database checks the same
+ * sum on every invoice: `(minutes * rate + 30) / 60` in integer division.
  */
-export function billedHoursFor(minutesWorked: number): number {
-  assertWholeNumber(minutesWorked, "Minutes worked", 1);
-  return Math.floor((minutesWorked + 59) / 60);
+export function overtimeAmountSek(minutes: number, hourlyRateSek: number): number {
+  assertWholeNumber(minutes, "Overtime minutes", 0);
+  assertWholeNumber(hourlyRateSek, "Hourly rate", 0);
+  return Math.floor((minutes * hourlyRateSek + 30) / 60);
 }
 
 /**
@@ -112,53 +116,53 @@ export function allocate(banks: readonly Bank[], entries: readonly WorkEntry[]):
     assertCalendarDate(bank.purchasedAt, `Purchase date of bank ${bank.id}`);
   }
   for (const entry of entries) {
-    assertWholeNumber(entry.billedHours, `Billed hours of entry ${entry.id}`, 1);
+    assertWholeNumber(entry.minutesWorked, `Minutes worked in entry ${entry.id}`, 1);
     assertCalendarDate(entry.workDate, `Work date of entry ${entry.id}`);
   }
 
   const orderedEntries = [...entries].sort((a, b) => compareDates(a.workDate, b.workDate));
   const pools = [...banks]
     .sort((a, b) => compareDates(a.purchasedAt, b.purchasedAt))
-    .map((bank) => ({ bank, remainingHours: bank.hours }));
+    .map((bank) => ({ bank, remainingMinutes: bank.hours * 60 }));
 
   const entryAllocations: EntryAllocation[] = [];
-  let overtimeHours = 0;
+  let overtimeMinutes = 0;
 
   for (const entry of orderedEntries) {
-    const fromBanks: { bankId: string; hours: number }[] = [];
-    let uncoveredHours = entry.billedHours;
+    const fromBanks: { bankId: string; minutes: number }[] = [];
+    let uncoveredMinutes = entry.minutesWorked;
 
     for (const pool of pools) {
-      if (uncoveredHours === 0) break;
+      if (uncoveredMinutes === 0) break;
       // Banks are in date order, so every bank after this one is bought later still.
       if (compareDates(pool.bank.purchasedAt, entry.workDate) > 0) break;
-      if (pool.remainingHours === 0) continue;
+      if (pool.remainingMinutes === 0) continue;
 
-      const drawnHours = Math.min(pool.remainingHours, uncoveredHours);
-      pool.remainingHours -= drawnHours;
-      uncoveredHours -= drawnHours;
-      fromBanks.push({ bankId: pool.bank.id, hours: drawnHours });
+      const drawnMinutes = Math.min(pool.remainingMinutes, uncoveredMinutes);
+      pool.remainingMinutes -= drawnMinutes;
+      uncoveredMinutes -= drawnMinutes;
+      fromBanks.push({ bankId: pool.bank.id, minutes: drawnMinutes });
     }
 
-    overtimeHours += uncoveredHours;
-    entryAllocations.push({ entryId: entry.id, fromBanks, overtimeHours: uncoveredHours });
+    overtimeMinutes += uncoveredMinutes;
+    entryAllocations.push({ entryId: entry.id, fromBanks, overtimeMinutes: uncoveredMinutes });
   }
 
   return {
     entries: entryAllocations,
-    banks: pools.map(({ bank, remainingHours }) => ({
+    banks: pools.map(({ bank, remainingMinutes }) => ({
       bankId: bank.id,
       hours: bank.hours,
-      usedHours: bank.hours - remainingHours,
-      remainingHours,
+      usedMinutes: bank.hours * 60 - remainingMinutes,
+      remainingMinutes,
     })),
-    overtimeHours,
+    overtimeMinutes,
   };
 }
 
 /**
- * Where a customer stands: hours left, overtime, and the overtime still to invoice, in SEK ex moms
- * at `hourlyRateSek`.
+ * Where a customer stands: time left, overtime, and the overtime still to invoice, in SEK ex moms
+ * at `hourlyRateSek` (see `overtimeAmountSek`).
  *
  * Throws if more overtime is invoiced than was worked. That means the data is wrong, and a wrong
  * figure on an invoice is worse than an error.
@@ -171,63 +175,65 @@ export function balance(input: {
 }): Balance {
   assertWholeNumber(input.hourlyRateSek, "Hourly rate", 0);
   for (const invoice of input.invoices) {
-    assertWholeNumber(invoice.hours, "Invoiced overtime hours", 1);
+    assertWholeNumber(invoice.minutes, "Invoiced overtime minutes", 1);
     assertCalendarDate(invoice.invoicedThrough, "Invoiced-through date");
   }
 
   const allocation = allocate(input.banks, input.entries);
 
-  const purchasedHours = allocation.banks.reduce((sum, usage) => sum + usage.hours, 0);
-  const usedHours = allocation.banks.reduce((sum, usage) => sum + usage.usedHours, 0);
-  const invoicedOvertimeHours = input.invoices.reduce((sum, invoice) => sum + invoice.hours, 0);
-  const uninvoicedOvertimeHours = allocation.overtimeHours - invoicedOvertimeHours;
+  const purchasedMinutes = allocation.banks.reduce((sum, usage) => sum + usage.hours * 60, 0);
+  const usedMinutes = allocation.banks.reduce((sum, usage) => sum + usage.usedMinutes, 0);
+  const invoicedOvertimeMinutes = input.invoices.reduce((sum, invoice) => sum + invoice.minutes, 0);
+  const uninvoicedOvertimeMinutes = allocation.overtimeMinutes - invoicedOvertimeMinutes;
 
-  if (uninvoicedOvertimeHours < 0) {
+  if (uninvoicedOvertimeMinutes < 0) {
     throw new RangeError(
-      `${invoicedOvertimeHours} overtime hours are invoiced but only ${allocation.overtimeHours} were worked`,
+      `${invoicedOvertimeMinutes} overtime minutes are invoiced but only ${allocation.overtimeMinutes} were worked`,
     );
   }
 
   return {
-    purchasedHours,
-    usedHours,
-    remainingHours: purchasedHours - usedHours,
-    overtimeHours: allocation.overtimeHours,
-    invoicedOvertimeHours,
-    uninvoicedOvertimeHours,
-    uninvoicedOvertimeSek: uninvoicedOvertimeHours * input.hourlyRateSek,
+    purchasedMinutes,
+    usedMinutes,
+    remainingMinutes: purchasedMinutes - usedMinutes,
+    overtimeMinutes: allocation.overtimeMinutes,
+    invoicedOvertimeMinutes,
+    uninvoicedOvertimeMinutes,
+    uninvoicedOvertimeSek: overtimeAmountSek(uninvoicedOvertimeMinutes, input.hourlyRateSek),
     banks: allocation.banks,
   };
 }
 
 /**
- * Which alerts a change to the hours left should send, comparing the hours left before and after.
+ * Which alerts a change to the time left should send, comparing the minutes left before and after.
  *
- * - "empty": the hours ran out (reached 0, so any further work is overtime).
- * - "low": the hours left fell to the threshold or below, but not to zero. When one entry goes
+ * - "empty": the time ran out (reached 0, so any further work is overtime).
+ * - "low": the time left fell to the threshold (whole hours) or below, but not to zero. When one entry goes
  *   straight from above the threshold to empty, only "empty" is sent.
  *
  * `alreadySent` holds the kinds already sent for the customer's current bank, so each is sent only
  * once. Callers key those by the newest bank: buying a new bank starts the counting again.
  */
 export function alertsToSend(input: {
-  readonly remainingBefore: number;
-  readonly remainingAfter: number;
+  readonly remainingMinutesBefore: number;
+  readonly remainingMinutesAfter: number;
   readonly thresholdHours: number;
   readonly alreadySent: readonly AlertKind[];
 }): AlertKind[] {
-  const { remainingBefore, remainingAfter, thresholdHours, alreadySent } = input;
-  assertWholeNumber(remainingBefore, "Hours left before", 0);
-  assertWholeNumber(remainingAfter, "Hours left after", 0);
+  const { remainingMinutesBefore: remainingBefore, remainingMinutesAfter: remainingAfter } = input;
+  const { thresholdHours, alreadySent } = input;
+  assertWholeNumber(remainingBefore, "Minutes left before", 0);
+  assertWholeNumber(remainingAfter, "Minutes left after", 0);
   assertWholeNumber(thresholdHours, "Low-balance threshold", 0);
+  const thresholdMinutes = thresholdHours * 60;
 
   const due: AlertKind[] = [];
   if (remainingBefore > 0 && remainingAfter === 0) {
     due.push("empty");
   } else if (
-    remainingBefore > thresholdHours &&
+    remainingBefore > thresholdMinutes &&
     remainingAfter > 0 &&
-    remainingAfter <= thresholdHours
+    remainingAfter <= thresholdMinutes
   ) {
     due.push("low");
   }

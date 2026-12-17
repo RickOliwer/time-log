@@ -21,11 +21,11 @@ export function minutesFromParts(hours: string, minutes: string): number | null 
   return h * 60 + m;
 }
 
-/** `3 h 10 min`, `1 h`, `45 min`. */
+/** `3 h 10 min`, `1 h`, `45 min`, and `0 h` for nothing (as in "0 h av 10 h"). */
 export function formatDuration(totalMinutes: number): string {
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
-  if (hours === 0) return `${minutes} min`;
+  if (hours === 0 && minutes > 0) return `${minutes} min`;
   return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
 }
 

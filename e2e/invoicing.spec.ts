@@ -79,7 +79,7 @@ test.describe("invoicing overtime", () => {
     // The invoice keeps the rate it was made at.
     expect(await invoiceRecords(customerId)).toEqual([
       expect.objectContaining({
-        hours: 2,
+        minutes: 120,
         rateSek: 1250,
         amountSek: 2500,
         invoiceRef: "F-1042",
@@ -105,7 +105,7 @@ test.describe("invoicing overtime", () => {
     await (await readyButton(page, "Markera som fakturerad")).click();
 
     await expect(page.getByRole("row", { name: /Ladda ner CSV/ })).toContainText("5 h");
-    expect((await invoiceRecords(customerId))[0]).toMatchObject({ hours: 5, invoiceRef: null });
+    expect((await invoiceRecords(customerId))[0]).toMatchObject({ minutes: 300, invoiceRef: null });
     await expect(page.getByText(/Ofakturerad övertid/)).toHaveCount(0);
   });
 
@@ -120,7 +120,9 @@ test.describe("invoicing overtime", () => {
     await page.getByRole("button", { name: "Markera som fakturerad" }).click();
 
     await expect(page).toHaveURL(new RegExp(`/admin/kunder/${customerId}$`));
-    expect((await invoiceRecords(customerId)).map((invoice) => invoice.hours)).toEqual([2, 3]);
+    expect((await invoiceRecords(customerId)).map((invoice) => invoice.minutes)).toEqual([
+      120, 180,
+    ]);
     await expect(page.getByText(/Ofakturerad övertid/)).toHaveCount(0);
   });
 
@@ -197,9 +199,9 @@ test.describe("invoicing overtime", () => {
     expect(body).toBe(
       "﻿" +
         [
-          "Datum;Beskrivning;Debiterade timmar;Timpris (kr exkl. moms);Belopp (kr exkl. moms)",
-          "2026-02-01;Stor leverans;2;1250;2500",
-          "Summa;;2;;2500",
+          "Datum;Beskrivning;Övertid;Debiterade minuter;Timpris (kr exkl. moms);Belopp (kr exkl. moms)",
+          "2026-02-01;Stor leverans;2 h;120;1250;2500",
+          "Summa;;2 h;120;;2500",
           "",
         ].join("\r\n"),
     );
@@ -217,11 +219,11 @@ test.describe("invoicing overtime", () => {
     const response = await page.request.get(`/api/fakturor/${customerId}/${second?.id}/csv`);
     const body = await response.text();
 
-    expect(body).toContain("2026-02-20;Mer arbete;3;1250;3750");
+    expect(body).toContain("2026-02-20;Mer arbete;3 h;180;1250;3750");
     // Quoted, because it holds quotes: the apostrophe keeps a spreadsheet from running it.
-    expect(body).toContain('2026-02-25;"\'=HYPERLINK(""http://x"")";1;1250;1250');
+    expect(body).toContain('2026-02-25;"\'=HYPERLINK(""http://x"")";1 h;60;1250;1250');
     expect(body).not.toContain("Stor leverans");
-    expect(body).toContain("Summa;;4;;5000");
+    expect(body).toContain("Summa;;4 h;240;;5000");
   });
 
   test("an invoice can't be fetched through another customer, or when it doesn't exist", async ({

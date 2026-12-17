@@ -11,9 +11,9 @@ import type { CustomerDetail } from "./customers.ts";
 export interface PortalView {
   readonly company: string;
   readonly status: CustomerStatus;
-  readonly purchasedHours: number;
-  readonly remainingHours: number;
-  readonly uninvoicedOvertimeHours: number;
+  readonly purchasedMinutes: number;
+  readonly remainingMinutes: number;
+  readonly uninvoicedOvertimeMinutes: number;
   /** SEK ex moms. */
   readonly uninvoicedOvertimeSek: number;
   /** Oldest first, the order the hours are used in. */
@@ -21,7 +21,7 @@ export interface PortalView {
     readonly id: string;
     readonly purchasedAt: string;
     readonly hours: number;
-    readonly remainingHours: number;
+    readonly remainingMinutes: number;
     /** SEK ex moms. */
     readonly priceSek: number;
   }[];
@@ -29,10 +29,10 @@ export interface PortalView {
   readonly entries: readonly {
     readonly id: string;
     readonly workDate: string;
-    /** The hours billed. The real time worked is never shown to a customer. */
-    readonly billedHours: number;
+    /** The time worked, which is exactly what is drawn from the timbank. */
+    readonly minutesWorked: number;
     readonly description: string;
-    readonly overtimeHours: number;
+    readonly overtimeMinutes: number;
   }[];
 }
 
@@ -42,23 +42,23 @@ export function toPortalView(detail: CustomerDetail): PortalView {
   return {
     company: customer.name,
     status: summary.status,
-    purchasedHours: summary.purchasedHours,
-    remainingHours: summary.remainingHours,
-    uninvoicedOvertimeHours: summary.uninvoicedOvertimeHours,
+    purchasedMinutes: summary.purchasedMinutes,
+    remainingMinutes: summary.remainingMinutes,
+    uninvoicedOvertimeMinutes: summary.uninvoicedOvertimeMinutes,
     uninvoicedOvertimeSek: summary.uninvoicedOvertimeSek,
     timebanks: detail.timebanks.map((bank) => ({
       id: bank.id,
       purchasedAt: bank.purchasedAt,
       hours: bank.hours,
-      remainingHours: bank.remainingHours,
+      remainingMinutes: bank.remainingMinutes,
       priceSek: bank.priceSek,
     })),
     entries: detail.entries.map((entry) => ({
       id: entry.id,
       workDate: entry.workDate,
-      billedHours: entry.billedHours,
+      minutesWorked: entry.minutesWorked,
       description: entry.description,
-      overtimeHours: entry.overtimeHours,
+      overtimeMinutes: entry.overtimeMinutes,
     })),
   };
 }
