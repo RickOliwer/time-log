@@ -164,6 +164,27 @@ required.
   functions on another org's customer, each next to the same call on the admin's own, and checks
   that nothing of the other customer changed.
 
+**PR 3, the owner invites and removes admins:**
+- `/admin/administratorer` ("Administratörer" in the header): the org's owner and admins and its
+  unanswered invitations. Every admin sees it; only the owner invites, sends again, withdraws,
+  changes roles and removes (`requireOwner()`, and no buttons for the others).
+- An invitation is a row in the organization plugin's `invitation` table, written by us
+  (`org-admins.ts`), and our own email with a link to `/inbjudan?id=…`. It works for 7 days and
+  once. Inviting the same address again withdraws the earlier link. An address that already has an
+  account (a customer contact, or an admin anywhere) can't be invited: one account is one person in
+  one place.
+- `/inbjudan` needs no account: the person chooses a name and a password (the usual rules), gets an
+  admin account with the invitation's address and the invited role, and is signed in on the server
+  (no sign-in request, so no rate limit). The invitation is claimed in one conditional update
+  before the account is made, so one link can't make two accounts.
+- Rules (`org-rules.ts`): an owner can't remove themselves or change their own role, and an org
+  always keeps an owner. A removed admin is signed out at once and banned: an admin without an org
+  has nothing to do, and their name stays on the work they logged. Inviting that address again is
+  not possible yet.
+- Every owner action is scoped to the owner's org; `e2e/org-invites.spec.ts` checks that another
+  org's people and invitations can't be seen or changed, and that a plain admin is refused even
+  when calling the server functions directly.
+
 ## Verification (PR 1)
 1. Run `vp install`, `vp check` (Oxlint + Oxfmt + types) and `vp test run`; all must pass.
 2. Check port 3000 with `lsof -nP -iTCP:3000 -sTCP:LISTEN`. If it's taken, ask you before starting anything.

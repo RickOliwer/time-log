@@ -29,6 +29,7 @@ import {
   sessionExpiresAt,
 } from "#/lib/session-policy.ts";
 import { canReceiveMagicLink } from "#/server/access.ts";
+import { INVITATION_VALID_DAYS } from "#/server/org-rules.ts";
 import { magicLinkEmail, passwordSetupEmail } from "#/server/email-templates.ts";
 
 /**
@@ -55,9 +56,6 @@ const orgAdminRole = orgAccessControl.newRole({
   team: [],
   ac: [],
 });
-
-/** How long an invitation to join an org works. */
-const INVITATION_VALID_DAYS = 7;
 
 /** How long an invite or password reset link works. */
 const PASSWORD_LINK_VALID_HOURS = 24;

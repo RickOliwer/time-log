@@ -24,7 +24,15 @@ function AdminLayout() {
   const { session } = Route.useRouteContext();
 
   return (
-    <AppShell area="Admin" name={session.name} role={session.role}>
+    <AppShell
+      area="Admin"
+      name={session.name}
+      role={session.role}
+      nav={[
+        { to: "/admin", label: "Kunder" },
+        { to: "/admin/administratorer", label: "Administratörer" },
+      ]}
+    >
       <Outlet />
     </AppShell>
   );

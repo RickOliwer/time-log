@@ -5,6 +5,7 @@ import {
   lowBalanceEmail,
   escapeHtml,
   magicLinkEmail,
+  invitationEmail,
   passwordSetupEmail,
 } from "./email-templates.ts";
 
@@ -188,5 +189,37 @@ describe("lowBalanceEmail", () => {
     expect(email.html).toContain("Kund &amp; Co AB har");
     expect(email.html).toContain('href="https://x.example/?a=1&amp;b=2"');
     expect(email.html).not.toContain("<b>");
+  });
+});
+
+describe("invitationEmail", () => {
+  const invite = {
+    orgName: "Capace",
+    inviterName: "Anna",
+    role: "admin" as const,
+    link: "https://timbank.example/inbjudan?id=inv-1",
+    validForDays: 7,
+  };
+
+  it("says who invited them, to which org, and links to accepting", () => {
+    const email = invitationEmail(invite);
+
+    expect(email.subject).toBe("Anna har bjudit in dig till Capace i Timbank");
+    expect(email.text).toContain("Anna har bjudit in dig att bli administratör för Capace");
+    expect(email.text).toContain(invite.link);
+    expect(email.text).toContain("i 7 dagar och kan bara användas en gång");
+    expect(email.html).toContain(`href="${invite.link}"`);
+    expect(email.html).toContain("Gå med i Capace");
+  });
+
+  it("names the owner's role when that is what they are invited as", () => {
+    expect(invitationEmail({ ...invite, role: "owner" }).text).toContain("bli ägare av Capace");
+  });
+
+  it("escapes names in the html", () => {
+    const email = invitationEmail({ ...invite, orgName: "A & <B>", inviterName: "<script>" });
+
+    expect(email.html).toContain("A &amp; &lt;B&gt;");
+    expect(email.html).not.toContain("<script>");
   });
 });
