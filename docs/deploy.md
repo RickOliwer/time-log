@@ -42,7 +42,8 @@ build with any of them set is stopped.
 - [ ] Preview does **not** use the production database. Its `DATABASE_URL` must point at a Neon
       branch that is not `main`. A preview never migrates, so on the production database it
       would run new code against the old tables, with real customer data.
-- [ ] There is an admin in production. If not: `bun run prod:create-admin` in your own terminal.
+- [ ] There is an admin in production. If not: `bun run prod:create-admin` in your own terminal. It
+      asks for the org the admin works in (its slug, e.g. `capace`) and whether they own it.
 
 ### Each deploy
 

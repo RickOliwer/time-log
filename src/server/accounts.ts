@@ -18,7 +18,12 @@ export async function createAccount(input: {
   readonly role: Role;
   /** The customer company, for a customer contact. */
   readonly customerId?: string;
+  /** Runs the platform: may create orgs. Only for an admin, and only from a setup script. */
+  readonly platformOwner?: boolean;
 }) {
+  if (input.platformOwner && input.role !== "admin") {
+    throw new Error("Only an admin can run the platform.");
+  }
   if (input.role === "admin" && !input.password) throw new Error("An admin needs a password.");
 
   return auth.api.createUser({
@@ -28,7 +33,11 @@ export async function createAccount(input: {
       password: input.password,
       role: input.role,
       // The admin who adds the person vouches for the address, so it counts as verified.
-      data: { emailVerified: true, customerId: input.customerId },
+      data: {
+        emailVerified: true,
+        customerId: input.customerId,
+        platformOwner: input.platformOwner === true,
+      },
     },
   });
 }

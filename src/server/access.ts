@@ -8,6 +8,19 @@ export interface AppSession {
   readonly role: Role;
   /** The customer company a customer contact belongs to. Null for admins. */
   readonly customerId: string | null;
+  /** Runs the platform: may create orgs. Never a customer contact. */
+  readonly platformOwner: boolean;
+}
+
+/** An admin's role inside their org. The owner manages the org and its people. */
+export const ORG_ROLES = ["owner", "admin"] as const;
+export type OrgRole = (typeof ORG_ROLES)[number];
+
+/** An admin and the one org they work in. Everything an admin sees is scoped to it. */
+export interface AdminSession extends AppSession {
+  readonly role: "admin";
+  readonly organizationId: string;
+  readonly orgRole: OrgRole;
 }
 
 /** A customer contact whose company is known. Everything a customer sees is scoped to it. */
@@ -26,6 +39,7 @@ interface AuthUser {
   readonly role?: string | null;
   readonly banned?: boolean | null;
   readonly customerId?: string | null;
+  readonly platformOwner?: boolean | null;
 }
 
 /**
@@ -58,6 +72,8 @@ export function toAppSession(user: AuthUser | null | undefined): AppSession | nu
     email: user.email,
     role,
     customerId: user.customerId ? user.customerId : null,
+    // Only an admin can run the platform, so a slip in the data can't make a contact one.
+    platformOwner: role === "admin" && user.platformOwner === true,
   };
 }
 
@@ -77,6 +93,33 @@ export function requireAccess(session: AppSession | null, access: Access): AppSe
   }
 
   if (session.role !== "customer" || !session.customerId) throw new AccessError("FORBIDDEN");
+  return session;
+}
+
+/**
+ * An admin, with the org they belong to (their membership, or null for none). An admin without
+ * an org is refused: there would be nothing to scope what they see by.
+ */
+export function adminInOrg(
+  session: AppSession | null,
+  membership: { readonly organizationId: string; readonly role: string } | null,
+): AdminSession {
+  const signedIn = requireAccess(session, "admin");
+  const orgRole = ORG_ROLES.find((role) => role === membership?.role);
+  if (!membership || !orgRole || signedIn.role !== "admin") throw new AccessError("FORBIDDEN");
+  return { ...signedIn, role: "admin", organizationId: membership.organizationId, orgRole };
+}
+
+/** For what only an org's owner may do: invite and remove admins, change the org's settings. */
+export function requireOrgOwner(session: AdminSession): AdminSession {
+  if (session.orgRole !== "owner") throw new AccessError("FORBIDDEN");
+  return session;
+}
+
+/** For what only the platform owner may do: create orgs. */
+export function requirePlatformOwner(session: AppSession | null): AppSession {
+  if (!session) throw new AccessError("UNAUTHORIZED");
+  if (!session.platformOwner) throw new AccessError("FORBIDDEN");
   return session;
 }
 

@@ -1,8 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { AccessError, requireAccess } from "#/server/access.ts";
+import { AccessError } from "#/server/access.ts";
 import { invoiceCsvFor } from "#/server/invoices.ts";
-import { sessionFromHeaders } from "#/server/session.ts";
+import { adminFromHeaders } from "#/server/session.ts";
 
 /**
  * The basis for an overtime invoice, as a CSV file for the accounting program. Admins only: a
@@ -16,7 +16,7 @@ async function handle({
   params: { customerId: string; invoiceId: string };
 }): Promise<Response> {
   try {
-    requireAccess(await sessionFromHeaders(request.headers), "admin");
+    await adminFromHeaders(request.headers);
   } catch (error) {
     if (error instanceof AccessError) {
       return new Response(null, { status: error.code === "UNAUTHORIZED" ? 401 : 403 });

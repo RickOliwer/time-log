@@ -1,10 +1,15 @@
 import { betterAuth } from "better-auth";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { admin } from "better-auth/plugins/admin";
 import { magicLink } from "better-auth/plugins/magic-link";
+import { organization } from "better-auth/plugins/organization";
+import {
+  defaultStatements as orgStatements,
+  ownerAc as orgOwnerAc,
+} from "better-auth/plugins/organization/access";
 import { createAccessControl } from "better-auth/plugins/access";
-import { adminAc, defaultStatements } from "better-auth/plugins/admin/access";
+import { defaultStatements } from "better-auth/plugins/admin/access";
 import { tanstackStartCookies } from "better-auth/tanstack-start";
 import { waitUntil } from "@vercel/functions";
 import { eq } from "drizzle-orm";
@@ -15,6 +20,7 @@ import {
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   adminPasswordProblem,
+  isServerOnlyAuthPath,
 } from "#/lib/auth-policy.ts";
 import { sendEmail } from "#/server/email.ts";
 import {
@@ -26,12 +32,32 @@ import { canReceiveMagicLink } from "#/server/access.ts";
 import { magicLinkEmail, passwordSetupEmail } from "#/server/email-templates.ts";
 
 /**
- * What each role may do with the admin plugin's endpoints (create users, list users and so on).
- * Admins get all of it. A customer gets none: they only ever see their own timbank.
+ * What each role may do with the admin plugin's endpoints (create users, list users and so on):
+ * nothing, for anyone. Those endpoints reach every user of every org, and an admin only runs their
+ * own org. Our server code calls them without a session (see `accounts.ts`), which the plugin
+ * allows, and the browser can't reach them at all (`isServerOnlyAuthPath`).
  */
 const accessControl = createAccessControl(defaultStatements);
-const adminRole = accessControl.newRole({ ...adminAc.statements });
+const adminRole = accessControl.newRole({ user: [], session: [] });
 const customerRole = accessControl.newRole({ user: [], session: [] });
+
+/**
+ * Roles inside an org (the organization plugin). The owner manages the org and its people; an
+ * admin does the timbank work and may change nothing about the org. Our server functions decide
+ * the rest; these are the plugin's own checks, for calls made with a person's session.
+ */
+const orgAccessControl = createAccessControl(orgStatements);
+const orgOwnerRole = orgAccessControl.newRole({ ...orgOwnerAc.statements });
+const orgAdminRole = orgAccessControl.newRole({
+  organization: [],
+  member: [],
+  invitation: [],
+  team: [],
+  ac: [],
+});
+
+/** How long an invitation to join an org works. */
+const INVITATION_VALID_DAYS = 7;
 
 /** How long an invite or password reset link works. */
 const PASSWORD_LINK_VALID_HOURS = 24;
@@ -51,6 +77,8 @@ export const auth = betterAuth({
   user: {
     additionalFields: {
       customerId: { type: "string", required: false, input: false },
+      /** Runs the platform: may create orgs. Only set by `scripts/create-admin.ts`. */
+      platformOwner: { type: "boolean", required: false, defaultValue: false, input: false },
     },
   },
 
@@ -134,6 +162,13 @@ export const auth = betterAuth({
   hooks: {
     // The admin plugin sets passwords without applying `minPasswordLength`, so apply it here.
     before: createAuthMiddleware(async (ctx) => {
+      // A request from a browser has a `request`; our own `auth.api` calls do not. Refuse the
+      // plugin endpoints that only our server code may use, whoever is signed in: 401 to nobody,
+      // 403 to anybody, as the plugins themselves answer.
+      if (ctx.request && isServerOnlyAuthPath(ctx.path)) {
+        const signedIn = await getSessionFromCtx(ctx).catch(() => null);
+        throw new APIError(signedIn ? "FORBIDDEN" : "UNAUTHORIZED");
+      }
       const problem = adminPasswordProblem(ctx.path, ctx.body);
       if (problem) throw new APIError("BAD_REQUEST", { message: problem });
     }),
@@ -146,6 +181,18 @@ export const auth = betterAuth({
       roles: { admin: adminRole, customer: customerRole },
       defaultRole: "customer",
       adminRoles: ["admin"],
+    }),
+    organization({
+      ac: orgAccessControl,
+      roles: { owner: orgOwnerRole, admin: orgAdminRole },
+      creatorRole: "owner",
+      // Only the platform owner makes orgs, through our own server function (no session).
+      allowUserToCreateOrganization: false,
+      invitationExpiresIn: INVITATION_VALID_DAYS * 24 * 60 * 60,
+      cancelPendingInvitationsOnReInvite: true,
+      // An org is never deleted by its people: its customers' history must stay.
+      disableOrganizationDeletion: true,
+      teams: { enabled: false },
     }),
     magicLink({
       expiresIn: MAGIC_LINK_VALID_MINUTES * 60,

@@ -39,3 +39,16 @@ export function adminPasswordProblem(path: string, body: unknown): string | null
 
   return passwordPolicyError(values[field]);
 }
+
+/** The Better Auth plugins whose endpoints only our own server code may call. */
+const SERVER_ONLY_PREFIXES = ["/admin", "/organization"] as const;
+
+/**
+ * Whether a Better Auth path is for our server code only, and refused when a browser asks. The
+ * admin plugin can list and change every user in every org, and the organization plugin's own
+ * rules are not ours (only an org's owner invites; the last owner can't leave). The pages use
+ * our server functions, which check who is asking, and those call `auth.api` directly.
+ */
+export function isServerOnlyAuthPath(path: string): boolean {
+  return SERVER_ONLY_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+}

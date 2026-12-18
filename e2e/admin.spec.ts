@@ -38,11 +38,44 @@ test.describe("signed in as an admin", () => {
     await expect(page).toHaveURL(/\/admin$/);
   });
 
-  test("can use the admin API, which is what turns the customer away", async ({ request }) => {
-    const response = await request.get("/api/auth/admin/list-users?limit=1", {
-      headers: { origin: ORIGIN },
-    });
+  test("is turned away by the admin and org APIs: those are for the server's own code", async ({
+    request,
+  }) => {
+    const headers = { origin: ORIGIN };
+    const session = await request.get("/api/auth/get-session", { headers });
+    const me = (await session.json()) as { user: { id: string; role: string } };
 
-    expect(response.status()).toBe(200);
+    // The admin plugin reaches every user of every org. Until orgs, an admin could use it; now
+    // only our server code does (adding a contact, see contacts.spec.ts), never a browser.
+    const list = await request.get("/api/auth/admin/list-users", { headers });
+    const create = await request.post("/api/auth/admin/create-user", {
+      headers,
+      data: {
+        email: "x@example.test",
+        password: "a-long-enough-password",
+        name: "X",
+        role: "admin",
+      },
+    });
+    // The organization plugin has its own rules, not ours: only our server functions decide.
+    const newOrg = await request.post("/api/auth/organization/create", {
+      headers,
+      data: { name: "Egen org", slug: `egen-${Date.now()}` },
+    });
+    const invite = await request.post("/api/auth/organization/invite-member", {
+      headers,
+      data: { email: "y@example.test", role: "owner" },
+    });
+    const members = await request.get("/api/auth/organization/list-members", { headers });
+
+    for (const response of [list, create, newOrg, invite, members]) {
+      expect(response.status()).toBe(403);
+    }
+    // Still signed in, with nothing changed.
+    const after = await request.get("/api/auth/get-session", { headers });
+    expect(((await after.json()) as { user: { id: string; role: string } }).user).toMatchObject({
+      id: me.user.id,
+      role: "admin",
+    });
   });
 });

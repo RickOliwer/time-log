@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   adminPasswordProblem,
+  isServerOnlyAuthPath,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
   passwordPolicyError,
@@ -79,5 +80,42 @@ describe("adminPasswordProblem", () => {
   it("has nothing to say about other endpoints", () => {
     expect(adminPasswordProblem("/sign-in/email", { password: "x" })).toBeNull();
     expect(adminPasswordProblem("/admin/list-users", {})).toBeNull();
+  });
+});
+
+describe("isServerOnlyAuthPath", () => {
+  it.each([
+    // The admin plugin: list, create, ban or impersonate any user, in any org.
+    "/admin/list-users",
+    "/admin/create-user",
+    "/admin/set-role",
+    "/admin/impersonate-user",
+    // The organization plugin: who is in an org, and what they may do, is decided by our own
+    // server functions and their rules (only the owner invites, the last owner stays).
+    "/organization/create",
+    "/organization/invite-member",
+    "/organization/accept-invitation",
+    "/organization/update-member-role",
+    "/organization/remove-member",
+    "/organization/delete",
+    "/organization/list-members",
+    "/organization/set-active",
+  ])("keeps %s away from the browser", (path) => {
+    expect(isServerOnlyAuthPath(path)).toBe(true);
+  });
+
+  it.each([
+    "/sign-in/email",
+    "/sign-in/magic-link",
+    "/magic-link/verify",
+    "/sign-out",
+    "/get-session",
+    "/request-password-reset",
+    "/reset-password",
+    // Only whole path segments count: a path that merely starts with the same letters is not one.
+    "/administrator",
+    "/organizations-help",
+  ])("lets the browser call %s", (path) => {
+    expect(isServerOnlyAuthPath(path)).toBe(false);
   });
 });
