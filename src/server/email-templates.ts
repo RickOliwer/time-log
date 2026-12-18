@@ -48,6 +48,38 @@ ${outro}`,
   };
 }
 
+/** An invitation to work in an org, as its owner or an admin. The link is used once. */
+export function invitationEmail(opts: {
+  readonly orgName: string;
+  readonly inviterName: string;
+  readonly role: "owner" | "admin";
+  readonly link: string;
+  readonly validForDays: number;
+}): EmailContent {
+  const as =
+    opts.role === "owner"
+      ? `bli ägare av ${opts.orgName}`
+      : `bli administratör för ${opts.orgName}`;
+  const intro = `${opts.inviterName} har bjudit in dig att ${as} i Timbank, där ni håller koll på kundernas timbanker. Välj ditt namn och ett lösenord för att komma igång.`;
+  const outro = `Länken fungerar i ${opts.validForDays} dagar och kan bara användas en gång. Om du inte väntade dig det här kan du bortse från mejlet.`;
+  const htmlIntro = `${escapeHtml(opts.inviterName)} har bjudit in dig att ${escapeHtml(as)} i Timbank, där ni håller koll på kundernas timbanker. Välj ditt namn och ett lösenord för att komma igång.`;
+
+  return {
+    subject: `${opts.inviterName} har bjudit in dig till ${opts.orgName} i Timbank`,
+    html: `<p>Hej,</p>
+<p>${htmlIntro}</p>
+<p><a href="${escapeHtml(opts.link)}">Gå med i ${escapeHtml(opts.orgName)}</a></p>
+<p>${outro}</p>`,
+    text: `Hej,
+
+${intro}
+
+${opts.link}
+
+${outro}`,
+  };
+}
+
 /** The login link a customer contact asks for. There are no customer passwords. */
 export function magicLinkEmail(opts: {
   readonly name: string;
