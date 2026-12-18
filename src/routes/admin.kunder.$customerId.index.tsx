@@ -74,7 +74,7 @@ function CustomerPage() {
         )}
       </div>
 
-      <Card>
+      <Card id="timbanker" className="scroll-mt-20">
         <CardHeader className="flex-row items-center justify-between gap-4">
           <CardTitle className="text-xl">Timbanker</CardTitle>
           <Link
@@ -109,7 +109,7 @@ function CustomerPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="tid" className="scroll-mt-20">
         <CardHeader className="flex-row items-center justify-between gap-4">
           <CardTitle className="text-xl">Arbetad tid</CardTitle>
           <Link
@@ -125,7 +125,7 @@ function CustomerPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="fakturor" className="scroll-mt-20">
         <CardHeader className="flex-row items-center justify-between gap-4">
           <CardTitle className="text-xl">Fakturerad övertid</CardTitle>
           <Link
@@ -141,7 +141,7 @@ function CustomerPage() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="kontakter" className="scroll-mt-20">
         <CardHeader className="flex-row items-center justify-between gap-4">
           <CardTitle className="text-xl">Kontaktpersoner</CardTitle>
           <Link
@@ -157,7 +157,7 @@ function CustomerPage() {
         </CardContent>
       </Card>
 
-      <Card className="max-w-xl">
+      <Card id="uppgifter" className="scroll-mt-20 max-w-xl">
         <CardHeader>
           <CardTitle className="text-xl">Kunduppgifter</CardTitle>
         </CardHeader>

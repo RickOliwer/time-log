@@ -30,7 +30,7 @@ function PortalHome() {
       <h1 className="text-2xl font-semibold">Din timbank</h1>
       <BalanceCard portal={portal} />
 
-      <Card>
+      <Card id="arbete" className="scroll-mt-20">
         <CardHeader>
           <CardTitle className="text-xl">Utfört arbete</CardTitle>
         </CardHeader>
@@ -39,7 +39,7 @@ function PortalHome() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="timbanker" className="scroll-mt-20">
         <CardHeader>
           <CardTitle className="text-xl">Era timbanker</CardTitle>
         </CardHeader>
