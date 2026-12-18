@@ -134,13 +134,15 @@ describe("checkDeleteBank", () => {
   const unused = ledger({ banks: [bank("a", 30, "2026-03-01")] });
 
   it("allows deleting a bank nobody has worked against", () => {
-    expect(checkDeleteBank(unused, "a", { hasAlerts: false })).toEqual({ ok: true });
+    expect(checkDeleteBank(unused, "a", { hasAlerts: false, monthlyActive: false })).toEqual({
+      ok: true,
+    });
   });
 
   it("refuses a bank that does not exist", () => {
-    expect(message(checkDeleteBank(unused, "zzz", { hasAlerts: false }))).toBe(
-      "Timbanken finns inte.",
-    );
+    expect(
+      message(checkDeleteBank(unused, "zzz", { hasAlerts: false, monthlyActive: false })),
+    ).toBe("Timbanken finns inte.");
   });
 
   it("refuses a bank that has paid for even one hour, and says how many", () => {
@@ -149,7 +151,7 @@ describe("checkDeleteBank", () => {
       entries: [entry("e1", "2026-03-05", 1)],
     });
 
-    expect(message(checkDeleteBank(used, "a", { hasAlerts: false }))).toBe(
+    expect(message(checkDeleteBank(used, "a", { hasAlerts: false, monthlyActive: false }))).toBe(
       "Timbanken har använts (1 h) och kan inte tas bort.",
     );
   });
@@ -160,7 +162,7 @@ describe("checkDeleteBank", () => {
       entries: [{ id: "e1", workDate: "2026-03-05", minutesWorked: 70 }],
     });
 
-    expect(message(checkDeleteBank(used, "a", { hasAlerts: false }))).toBe(
+    expect(message(checkDeleteBank(used, "a", { hasAlerts: false, monthlyActive: false }))).toBe(
       "Timbanken har använts (1 h 10 min) och kan inte tas bort.",
     );
   });
@@ -171,8 +173,10 @@ describe("checkDeleteBank", () => {
       entries: [entry("e1", "2026-03-05", 4)],
     });
 
-    expect(checkDeleteBank(two, "new", { hasAlerts: false })).toEqual({ ok: true });
-    expect(checkDeleteBank(two, "old", { hasAlerts: false }).ok).toBe(false);
+    expect(checkDeleteBank(two, "new", { hasAlerts: false, monthlyActive: false })).toEqual({
+      ok: true,
+    });
+    expect(checkDeleteBank(two, "old", { hasAlerts: false, monthlyActive: false }).ok).toBe(false);
   });
 
   it("allows deleting a bank bought after the work it could not have covered", () => {
@@ -181,17 +185,25 @@ describe("checkDeleteBank", () => {
       entries: [entry("e1", "2026-03-05", 4)],
     });
 
-    expect(checkDeleteBank(later, "late", { hasAlerts: false })).toEqual({ ok: true });
+    expect(checkDeleteBank(later, "late", { hasAlerts: false, monthlyActive: false })).toEqual({
+      ok: true,
+    });
   });
 
   it("refuses a bank in an invoiced period", () => {
-    expect(message(checkDeleteBank(invoicedOvertime, "jan", { hasAlerts: false }))).toContain(
-      "kan inte ändras eller tas bort",
+    expect(
+      message(checkDeleteBank(invoicedOvertime, "jan", { hasAlerts: false, monthlyActive: false })),
+    ).toContain("kan inte ändras eller tas bort");
+  });
+
+  it("refuses a month's timbank while the monthly timbank is on, since it would come back", () => {
+    expect(message(checkDeleteBank(unused, "a", { hasAlerts: false, monthlyActive: true }))).toBe(
+      "Timbanken skapas av månadstimbanken och kan inte tas bort medan den är på. Stäng av månadstimbanken eller ändra timbanken i stället.",
     );
   });
 
   it("refuses a bank that has sent alerts, because the alerts are history", () => {
-    expect(message(checkDeleteBank(unused, "a", { hasAlerts: true }))).toBe(
+    expect(message(checkDeleteBank(unused, "a", { hasAlerts: true, monthlyActive: false }))).toBe(
       "Timbanken har skickat varningar och kan inte tas bort.",
     );
   });

@@ -27,9 +27,12 @@ const column = createColumnHelper<TimebankRow>();
 export function TimebankTable({
   customerId,
   timebanks,
+  monthlyFromMonth,
 }: {
   customerId: string;
   timebanks: readonly TimebankRow[];
+  /** The monthly timbank's start month, or null when it is off. */
+  monthlyFromMonth: string | null;
 }) {
   const data = useMemo(() => [...timebanks], [timebanks]);
 
@@ -52,7 +55,8 @@ export function TimebankTable({
       }),
       column.accessor("note", {
         header: "Anteckning",
-        cell: ({ getValue }) => getValue() ?? "–",
+        cell: ({ row }) =>
+          row.original.note ?? (row.original.month ? `Månadstimbank ${row.original.month}` : "–"),
       }),
       column.display({
         id: "state",
@@ -72,6 +76,10 @@ export function TimebankTable({
         cell: ({ row }) => {
           const bank = row.original;
           if (bank.locked) return null;
+          // A month the monthly timbank covers would only be made again, so it can't be deleted.
+          const madeByMonthly = Boolean(
+            bank.month && monthlyFromMonth && bank.month >= monthlyFromMonth,
+          );
           return (
             <div className="flex justify-end gap-2">
               <Link
@@ -81,7 +89,7 @@ export function TimebankTable({
               >
                 Ändra
               </Link>
-              {bank.usedMinutes === 0 && (
+              {bank.usedMinutes === 0 && !madeByMonthly && (
                 <DeleteTimebankButton customerId={customerId} timebank={bank} />
               )}
             </div>
@@ -89,7 +97,7 @@ export function TimebankTable({
         },
       }),
     ],
-    [customerId],
+    [customerId, monthlyFromMonth],
   );
 
   const table = useReactTable({

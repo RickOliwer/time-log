@@ -21,6 +21,7 @@ import { Route as PortalIndexRouteImport } from './routes/portal.index'
 import { Route as AdminKunderNyRouteImport } from './routes/admin.kunder.ny'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as AdminKunderCustomerIdIndexRouteImport } from './routes/admin.kunder.$customerId.index'
+import { Route as AdminKunderCustomerIdManadstimbankRouteImport } from './routes/admin.kunder.$customerId.manadstimbank'
 import { Route as AdminKunderCustomerIdFakturorInvoiceIdRouteImport } from './routes/admin.kunder.$customerId.fakturor.$invoiceId'
 import { Route as AdminKunderCustomerIdFakturorNyRouteImport } from './routes/admin.kunder.$customerId.fakturor.ny'
 import { Route as AdminKunderCustomerIdKontakterNyRouteImport } from './routes/admin.kunder.$customerId.kontakter.ny'
@@ -91,6 +92,12 @@ const AdminKunderCustomerIdIndexRoute =
     path: '/kunder/$customerId/',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminKunderCustomerIdManadstimbankRoute =
+  AdminKunderCustomerIdManadstimbankRouteImport.update({
+    id: '/kunder/$customerId/manadstimbank',
+    path: '/kunder/$customerId/manadstimbank',
+    getParentRoute: () => AdminRoute,
+  } as any)
 const AdminKunderCustomerIdFakturorInvoiceIdRoute =
   AdminKunderCustomerIdFakturorInvoiceIdRouteImport.update({
     id: '/kunder/$customerId/fakturor/$invoiceId',
@@ -152,6 +159,7 @@ export interface FileRoutesByFullPath {
   '/portal/': typeof PortalIndexRoute
   '/admin/kunder/ny': typeof AdminKunderNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/admin/kunder/$customerId/manadstimbank': typeof AdminKunderCustomerIdManadstimbankRoute
   '/admin/kunder/$customerId/': typeof AdminKunderCustomerIdIndexRoute
   '/admin/kunder/$customerId/fakturor/$invoiceId': typeof AdminKunderCustomerIdFakturorInvoiceIdRoute
   '/admin/kunder/$customerId/fakturor/ny': typeof AdminKunderCustomerIdFakturorNyRoute
@@ -172,6 +180,7 @@ export interface FileRoutesByTo {
   '/portal': typeof PortalIndexRoute
   '/admin/kunder/ny': typeof AdminKunderNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/admin/kunder/$customerId/manadstimbank': typeof AdminKunderCustomerIdManadstimbankRoute
   '/admin/kunder/$customerId': typeof AdminKunderCustomerIdIndexRoute
   '/admin/kunder/$customerId/fakturor/$invoiceId': typeof AdminKunderCustomerIdFakturorInvoiceIdRoute
   '/admin/kunder/$customerId/fakturor/ny': typeof AdminKunderCustomerIdFakturorNyRoute
@@ -195,6 +204,7 @@ export interface FileRoutesById {
   '/portal/': typeof PortalIndexRoute
   '/admin/kunder/ny': typeof AdminKunderNyRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/admin/kunder/$customerId/manadstimbank': typeof AdminKunderCustomerIdManadstimbankRoute
   '/admin/kunder/$customerId/': typeof AdminKunderCustomerIdIndexRoute
   '/admin/kunder/$customerId/fakturor/$invoiceId': typeof AdminKunderCustomerIdFakturorInvoiceIdRoute
   '/admin/kunder/$customerId/fakturor/ny': typeof AdminKunderCustomerIdFakturorNyRoute
@@ -219,6 +229,7 @@ export interface FileRouteTypes {
     | '/portal/'
     | '/admin/kunder/ny'
     | '/api/auth/$'
+    | '/admin/kunder/$customerId/manadstimbank'
     | '/admin/kunder/$customerId/'
     | '/admin/kunder/$customerId/fakturor/$invoiceId'
     | '/admin/kunder/$customerId/fakturor/ny'
@@ -239,6 +250,7 @@ export interface FileRouteTypes {
     | '/portal'
     | '/admin/kunder/ny'
     | '/api/auth/$'
+    | '/admin/kunder/$customerId/manadstimbank'
     | '/admin/kunder/$customerId'
     | '/admin/kunder/$customerId/fakturor/$invoiceId'
     | '/admin/kunder/$customerId/fakturor/ny'
@@ -261,6 +273,7 @@ export interface FileRouteTypes {
     | '/portal/'
     | '/admin/kunder/ny'
     | '/api/auth/$'
+    | '/admin/kunder/$customerId/manadstimbank'
     | '/admin/kunder/$customerId/'
     | '/admin/kunder/$customerId/fakturor/$invoiceId'
     | '/admin/kunder/$customerId/fakturor/ny'
@@ -370,6 +383,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminKunderCustomerIdIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/kunder/$customerId/manadstimbank': {
+      id: '/admin/kunder/$customerId/manadstimbank'
+      path: '/kunder/$customerId/manadstimbank'
+      fullPath: '/admin/kunder/$customerId/manadstimbank'
+      preLoaderRoute: typeof AdminKunderCustomerIdManadstimbankRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/kunder/$customerId/fakturor/$invoiceId': {
       id: '/admin/kunder/$customerId/fakturor/$invoiceId'
       path: '/kunder/$customerId/fakturor/$invoiceId'
@@ -432,6 +452,7 @@ declare module '@tanstack/react-router' {
 interface AdminRouteChildren {
   AdminIndexRoute: typeof AdminIndexRoute
   AdminKunderNyRoute: typeof AdminKunderNyRoute
+  AdminKunderCustomerIdManadstimbankRoute: typeof AdminKunderCustomerIdManadstimbankRoute
   AdminKunderCustomerIdIndexRoute: typeof AdminKunderCustomerIdIndexRoute
   AdminKunderCustomerIdFakturorInvoiceIdRoute: typeof AdminKunderCustomerIdFakturorInvoiceIdRoute
   AdminKunderCustomerIdFakturorNyRoute: typeof AdminKunderCustomerIdFakturorNyRoute
@@ -445,6 +466,8 @@ interface AdminRouteChildren {
 const AdminRouteChildren: AdminRouteChildren = {
   AdminIndexRoute: AdminIndexRoute,
   AdminKunderNyRoute: AdminKunderNyRoute,
+  AdminKunderCustomerIdManadstimbankRoute:
+    AdminKunderCustomerIdManadstimbankRoute,
   AdminKunderCustomerIdIndexRoute: AdminKunderCustomerIdIndexRoute,
   AdminKunderCustomerIdFakturorInvoiceIdRoute:
     AdminKunderCustomerIdFakturorInvoiceIdRoute,

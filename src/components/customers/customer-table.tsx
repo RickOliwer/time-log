@@ -17,7 +17,7 @@ import {
   TableRow,
 } from "#/components/ui/table.tsx";
 import { formatDuration } from "#/lib/duration.ts";
-import { formatSek } from "#/lib/format.ts";
+import { formatHours, formatSek } from "#/lib/format.ts";
 import type { CustomerSummary } from "#/server/customer-summary.ts";
 
 const column = createColumnHelper<CustomerSummary>();
@@ -46,7 +46,9 @@ const columns = [
     cell: ({ row }) =>
       row.original.status === "none" || row.original.status === "error"
         ? "–"
-        : `${formatDuration(row.original.remainingMinutes)} av ${formatDuration(row.original.purchasedMinutes)}`,
+        : row.original.monthly?.thisMonth
+          ? `${formatDuration(row.original.remainingMinutes)} (${formatHours(row.original.monthly.thisMonth.hours)}/mån)`
+          : `${formatDuration(row.original.remainingMinutes)} av ${formatDuration(row.original.purchasedMinutes)}`,
   }),
   column.accessor("status", {
     header: "Status",

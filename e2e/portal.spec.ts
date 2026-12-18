@@ -9,6 +9,8 @@ import {
   clearCompanyData,
   companyOfUser,
   createCustomerRow,
+  setMonthlyRow,
+  swedishMonth,
   testNames,
 } from "./test-data.ts";
 
@@ -169,6 +171,33 @@ test.describe("the customer portal", () => {
     await expect(page.getByText("Vårt eget arbete")).toBeVisible();
     const text = await page.locator("body").innerText();
     for (const secret of ["Någon annans hemliga arbete", "99 h", /777\s777/, "Annan kund"]) {
+      expect(text).not.toMatch(typeof secret === "string" ? new RegExp(secret) : secret);
+    }
+  });
+
+  test("a monthly customer sees this month's hours and the hours saved, and only their own", async ({
+    page,
+  }) => {
+    await setMonthlyRow(companyId, 30, 30_000, swedishMonth(-1));
+    // 16 h last month: 14 h are saved for this month.
+    await addWorkRow(companyId, `${swedishMonth(-1)}-10`, 16, { description: "Vår månad" });
+
+    // Another monthly customer, with much more left, and a price that must not show.
+    const other = await createCustomerRow(uniqueName("Annan månadskund"));
+    await setMonthlyRow(other, 77, 123_456, swedishMonth(-3));
+
+    await page.goto("/portal");
+
+    await expect(page.getByText("Kvar: 44 h", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText("Denna månad: 30 h av 30 h · Sparat från tidigare månader: 14 h"),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("progressbar", { name: "Kvarvarande timmar denna månad" }),
+    ).toHaveAttribute("aria-valuenow", "100");
+    const text = await page.locator("body").innerText();
+    // Nothing of the other company: its hours, its price or its name.
+    for (const secret of ["77 h", /123\s456/, "Annan månadskund"]) {
       expect(text).not.toMatch(typeof secret === "string" ? new RegExp(secret) : secret);
     }
   });

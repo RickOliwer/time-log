@@ -132,6 +132,9 @@ export async function companyOfUser(email: string): Promise<string> {
 /** Empties a company of banks, work and invoices, for a test that sets up exactly what it needs. */
 export async function clearCompanyData(customerId: string): Promise<void> {
   const db = sql();
+  // First, so no monthly timbank is made again while the rest is cleared.
+  await db`update customer set monthly_hours = null, monthly_price_sek = null,
+    monthly_from_month = null where id = ${customerId}`;
   await db`delete from low_balance_alert where customer_id = ${customerId}`;
   await db`delete from overtime_invoice where customer_id = ${customerId}`;
   await db`delete from time_entry where customer_id = ${customerId}`;
@@ -185,4 +188,30 @@ export async function deleteCustomersStartingWith(prefix: string): Promise<void>
 /** Removes every test customer from every spec file. For a manual cleanup, never inside a spec. */
 export function deleteTestCustomers(): Promise<void> {
   return deleteCustomersStartingWith(TEST_PREFIX);
+}
+
+/**
+ * A month (`YYYY-MM`) counted from this month in Sweden: 0 is this month, -2 two months ago. The
+ * app makes monthly timbanks up to the real today, so the tests count from it too.
+ */
+export function swedishMonth(offset = 0): string {
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Stockholm",
+    year: "numeric",
+    month: "2-digit",
+  }).format(new Date());
+  const [year, month] = today.split("-").map(Number) as [number, number];
+  const index = year * 12 + (month - 1) + offset;
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, "0")}`;
+}
+
+/** Starts a monthly timbank straight in the database. */
+export async function setMonthlyRow(
+  customerId: string,
+  hours: number,
+  priceSek: number,
+  fromMonth: string,
+): Promise<void> {
+  await sql()`update customer set monthly_hours = ${hours}, monthly_price_sek = ${priceSek},
+    monthly_from_month = ${fromMonth} where id = ${customerId}`;
 }

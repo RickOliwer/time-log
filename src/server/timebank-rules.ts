@@ -78,14 +78,23 @@ export function checkEditBank(ledger: CustomerLedger, changed: Bank): RuleResult
   });
 }
 
-/** A bank can only go while it is unused, outside invoiced periods, and has sent no alerts. */
+/**
+ * A bank can only go while it is unused, outside invoiced periods, and has sent no alerts. A
+ * month's timbank also stays while the monthly timbank is on (`monthlyActive`): it would only be
+ * made again.
+ */
 export function checkDeleteBank(
   ledger: CustomerLedger,
   bankId: string,
-  options: { readonly hasAlerts: boolean },
+  options: { readonly hasAlerts: boolean; readonly monthlyActive: boolean },
 ): RuleResult {
   const existing = ledger.banks.find((bank) => bank.id === bankId);
   if (!existing) return refuse("Timbanken finns inte.");
+  if (options.monthlyActive) {
+    return refuse(
+      "Timbanken skapas av månadstimbanken och kan inte tas bort medan den är på. Stäng av månadstimbanken eller ändra timbanken i stället.",
+    );
+  }
   if (isLocked(existing.purchasedAt, ledger.invoices)) return refuse(LOCKED_BANK_MESSAGE);
 
   const usage = allocate(ledger.banks, ledger.entries).banks.find((bank) => bank.bankId === bankId);

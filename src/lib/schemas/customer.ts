@@ -74,6 +74,30 @@ export const timebankSchema = z.object({
   note: optionalText(200, "Anteckningen får vara högst 200 tecken"),
 });
 
+/** The monthly timbank: hours and price each month, from a month (`YYYY-MM`) on. */
+export const monthlyTimebankSchema = z.object({
+  hours: wholeNumber({
+    missing: "Ange antal timmar i månaden",
+    invalid: "Ange antal hela timmar",
+    min: 1,
+    max: 744,
+    tooSmall: "Minst 1 timme i månaden",
+  }),
+  priceSek: wholeNumber({
+    missing: "Ange priset per månad i kronor",
+    invalid: "Ange priset i hela kronor",
+    min: 0,
+    max: 10_000_000,
+    tooSmall: "Priset kan inte vara negativt",
+  }),
+  fromMonth: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Ange en giltig startmånad"),
+});
+
+export type MonthlyTimebankFormValues = z.input<typeof monthlyTimebankSchema>;
+
 const id = z.string().min(1);
 
 export const customerIdSchema = z.object({ customerId: id });
@@ -84,3 +108,4 @@ export const deleteTimebankSchema = z.object({ customerId: id, timebankId: id })
 
 export type CustomerFormValues = z.input<typeof customerSchema>;
 export type TimebankFormValues = z.input<typeof timebankSchema>;
+export const setMonthlyTimebankSchema = monthlyTimebankSchema.extend({ customerId: id });
