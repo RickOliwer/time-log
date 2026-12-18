@@ -45,8 +45,8 @@ export const getCustomer = createServerFn({ method: "GET" })
 export const createCustomerFn = createServerFn({ method: "POST" })
   .validator(customerSchema)
   .handler(async ({ data }) => {
-    await requireAdmin();
-    return createCustomer(data);
+    const { organizationId } = await requireAdmin();
+    return createCustomer(data, organizationId);
   });
 
 export const updateCustomerFn = createServerFn({ method: "POST" })

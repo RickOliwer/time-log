@@ -332,10 +332,15 @@ export async function getCustomerDetail(customerId: string): Promise<CustomerDet
   };
 }
 
+/** A new customer, in the org of the admin who adds it. */
 export async function createCustomer(
   values: CustomerValues,
+  organizationId: string,
 ): Promise<Done<{ customerId: string }>> {
-  const [created] = await db.insert(customer).values(values).returning({ id: customer.id });
+  const [created] = await db
+    .insert(customer)
+    .values({ ...values, organizationId })
+    .returning({ id: customer.id });
   if (!created) throw new Error("The customer was not created");
   return { ok: true, customerId: created.id };
 }

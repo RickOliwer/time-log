@@ -106,6 +106,23 @@ test.describe("signed out", () => {
     expect(list.status()).toBe(401);
   });
 
+  test("the org API turns away someone who is not signed in", async ({ request }) => {
+    const headers = { origin: ORIGIN };
+    const newOrg = await request.post("/api/auth/organization/create", {
+      headers,
+      data: { name: "Egen org", slug: `egen-${Date.now()}` },
+    });
+    const accept = await request.post("/api/auth/organization/accept-invitation", {
+      headers,
+      data: { invitationId: "someone-elses" },
+    });
+    const members = await request.get("/api/auth/organization/list-members", { headers });
+
+    expect(newOrg.status()).toBe(401);
+    expect(accept.status()).toBe(401);
+    expect(members.status()).toBe(401);
+  });
+
   test("there is no public sign-up", async ({ request }) => {
     const response = await request.post("/api/auth/sign-up/email", {
       headers: { origin: ORIGIN },

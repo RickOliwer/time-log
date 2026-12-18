@@ -120,6 +120,35 @@ The work is split into **small PRs that you review one at a time**. This session
 - Admin and portal show "Kvar: 44 h" with "Denna månad: 30 h av 30 h · Sparat från tidigare månader: 14 h"; the portal bar follows this month. Customers don't see the terms, only their timbanks.
 - Not in scope yet: the year-end reconciliation. Migration `monthly_timebank` only adds nullable columns and constraints, safe in one deploy.
 
+### Orgs (several companies), in five PRs
+Other businesses can use Timbank: each is an org, and sees only its own customers. Decided: only
+the platform owner creates orgs (no public sign-up); an admin belongs to one org; inside it the
+owner manages people and settings and an admin does the timbank work; per-org settings get their
+own PR. The PRs: 1 foundation, 2 scoping every admin query by org, 3 the owner invites and removes
+admins, 4 the platform owner creates orgs, 5 per-org settings and `customer.organization_id`
+required.
+
+**PR 1, foundation (nothing visible changes):**
+- Better Auth's organization plugin: tables `organization`, `member`, `invitation`. A person is in
+  at most one org (`member_user_unique`, added by `scripts/generate-auth-schema.ts`, since Better
+  Auth has no option for it). Org roles are `owner` and `admin`.
+- The admin and organization plugins' endpoints are refused (403) to every browser
+  (`isServerOnlyAuthPath`): the admin plugin reaches every org's users, and the organization
+  plugin's rules are not ours. Our server code calls them through `auth.api`, without a session.
+  Until now an admin could use the admin API; no page did.
+- `requireAdmin()` reads the admin's membership on every call and returns their org; an admin
+  without one is refused. `requireOwner()` and `requirePlatformOwnerSession()` are ready for PRs 3
+  and 4. `user.platform_owner` marks the platform owner; only `create-admin --platform-owner` sets it.
+- Migration `orgs`: new tables and nullable columns, safe in one deploy. It turns the business of
+  before into the org "Capace" (the oldest admin its owner, the other admins admins, every
+  customer in it); `src/db/orgs-backfill.test.ts` runs it on such data. New customers get the org
+  of the admin who adds them. One made by the old code during the deploy has none; PR 5 fills
+  those in before the column becomes required.
+- `create-admin` takes `--org <slug>`, `--owner` and `--platform-owner`, and asks for the org when
+  it is left out. Making an existing account the platform owner comes with PR 4.
+- Nothing is scoped by org yet: with "Capace" the only real org that changes nothing. PR 2 must
+  ship before a second real org exists.
+
 ## Verification (PR 1)
 1. Run `vp install`, `vp check` (Oxlint + Oxfmt + types) and `vp test run`; all must pass.
 2. Check port 3000 with `lsof -nP -iTCP:3000 -sTCP:LISTEN`. If it's taken, ask you before starting anything.

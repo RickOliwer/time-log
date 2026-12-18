@@ -2,8 +2,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   AccessError,
+  adminInOrg,
   canReceiveMagicLink,
   requireAccess,
+  requireOrgOwner,
+  requirePlatformOwner,
   toAppSession,
   type AppSession,
 } from "./access.ts";
@@ -14,6 +17,7 @@ const admin: AppSession = {
   email: "anna@example.se",
   role: "admin",
   customerId: null,
+  platformOwner: false,
 };
 
 const customer: AppSession = {
@@ -22,6 +26,7 @@ const customer: AppSession = {
   email: "bo@kund.se",
   role: "customer",
   customerId: "c1",
+  platformOwner: false,
 };
 
 function codeOf(run: () => unknown): string {
@@ -67,6 +72,27 @@ describe("toAppSession", () => {
       expect(toAppSession({ id: "u1", name: "A", email: "a@b.se", role })).toBeNull();
     },
   );
+
+  it("is a platform owner only when the account says exactly so", () => {
+    const base = { id: "u1", name: "A", email: "a@b.se", role: "admin" };
+
+    expect(toAppSession({ ...base, platformOwner: true })?.platformOwner).toBe(true);
+    expect(toAppSession({ ...base, platformOwner: false })?.platformOwner).toBe(false);
+    expect(toAppSession({ ...base, platformOwner: null })?.platformOwner).toBe(false);
+    expect(toAppSession({ ...base })?.platformOwner).toBe(false);
+  });
+
+  it("never makes a customer contact a platform owner", () => {
+    const contact = {
+      id: "u2",
+      name: "Bo",
+      email: "bo@kund.se",
+      role: "customer",
+      customerId: "c1",
+    };
+
+    expect(toAppSession({ ...contact, platformOwner: true })?.platformOwner).toBe(false);
+  });
 
   it("treats a missing or empty customerId as none", () => {
     const base = { id: "u2", name: "Bo", email: "bo@kund.se", role: "customer" };
@@ -139,5 +165,70 @@ describe("canReceiveMagicLink", () => {
 
   it.each([null, undefined, "", "owner"])("gives nothing to the unknown role %j", (role) => {
     expect(canReceiveMagicLink({ ...customer, role })).toBe(false);
+  });
+});
+
+describe("adminInOrg", () => {
+  it("lets an admin in with their org and their role in it", () => {
+    expect(adminInOrg(admin, { organizationId: "o1", role: "owner" })).toEqual({
+      ...admin,
+      organizationId: "o1",
+      orgRole: "owner",
+    });
+    expect(adminInOrg(admin, { organizationId: "o1", role: "admin" }).orgRole).toBe("admin");
+  });
+
+  it("refuses an admin who belongs to no org: there would be nothing to scope by", () => {
+    expect(codeOf(() => adminInOrg(admin, null))).toBe("FORBIDDEN");
+  });
+
+  it.each(["member", "", "Owner", "owner,admin"])(
+    "refuses an org role that is not one of ours (%j)",
+    (role) => {
+      expect(codeOf(() => adminInOrg(admin, { organizationId: "o1", role }))).toBe("FORBIDDEN");
+    },
+  );
+
+  it("refuses a customer contact, even with a membership", () => {
+    expect(codeOf(() => adminInOrg(customer, { organizationId: "o1", role: "owner" }))).toBe(
+      "FORBIDDEN",
+    );
+  });
+
+  it("refuses when nobody is signed in", () => {
+    expect(codeOf(() => adminInOrg(null, { organizationId: "o1", role: "owner" }))).toBe(
+      "UNAUTHORIZED",
+    );
+  });
+});
+
+describe("requireOrgOwner", () => {
+  it("lets the org's owner in", () => {
+    const owner = adminInOrg(admin, { organizationId: "o1", role: "owner" });
+
+    expect(requireOrgOwner(owner)).toBe(owner);
+  });
+
+  it("refuses an admin who is not the owner", () => {
+    const plain = adminInOrg(admin, { organizationId: "o1", role: "admin" });
+
+    expect(codeOf(() => requireOrgOwner(plain))).toBe("FORBIDDEN");
+  });
+});
+
+describe("requirePlatformOwner", () => {
+  it("lets the platform owner in", () => {
+    const owner = { ...admin, platformOwner: true };
+
+    expect(requirePlatformOwner(owner)).toBe(owner);
+  });
+
+  it("refuses an admin, even an org's owner", () => {
+    expect(codeOf(() => requirePlatformOwner(admin))).toBe("FORBIDDEN");
+  });
+
+  it("refuses a customer and nobody", () => {
+    expect(codeOf(() => requirePlatformOwner(customer))).toBe("FORBIDDEN");
+    expect(codeOf(() => requirePlatformOwner(null))).toBe("UNAUTHORIZED");
   });
 });

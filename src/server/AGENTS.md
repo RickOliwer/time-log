@@ -23,6 +23,9 @@ These functions decide what customers pay. Treat every change as money.
   timbanks, one per month dated the 1st; the ledger rules above are unchanged.
   Its price suggestion: from 30 h a month 20 % off the hourly rate, rounded
   half up to whole SEK.
+- Orgs: `requireAdmin()` returns the admin's `organizationId`. From the
+  scoping PR on, every admin query takes it, and a customer of another org
+  reads as not found.
 - Every change needs unit tests for the edge cases: exactly on the hour,
   1 minute over, rounding of the overtime price, 0 and negative minutes,
   an entry split across two banks, work dated before a bank was bought, overtime, a later bank after overtime,

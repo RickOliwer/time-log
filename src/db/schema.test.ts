@@ -528,3 +528,76 @@ describe("user", () => {
     expect(left).toHaveLength(0);
   });
 });
+
+describe("orgs", () => {
+  async function newOrg() {
+    const id = crypto.randomUUID();
+    await db
+      .insert(tables.organization)
+      .values({ id, name: `Org ${id}`, slug: `org-${id}`, createdAt: new Date() });
+    return id;
+  }
+
+  async function newAdmin() {
+    const id = crypto.randomUUID();
+    await db
+      .insert(tables.user)
+      .values({ id, name: "Admin", email: `${id}@example.se`, role: "admin" });
+    return id;
+  }
+
+  function membership(userId: string, organizationId: string, role = "admin") {
+    return db
+      .insert(tables.member)
+      .values({ id: crypto.randomUUID(), userId, organizationId, role, createdAt: new Date() });
+  }
+
+  it("gives a new, empty database no org", async () => {
+    // The migration turns the one business of before into the org "Capace", but only when there
+    // was one: these tests start from an empty database.
+    const capace = await db
+      .select()
+      .from(tables.organization)
+      .where(eq(tables.organization.slug, "capace"));
+
+    expect(capace).toEqual([]);
+  });
+
+  it("lets an admin belong to one org, and no more", async () => {
+    const admin = await newAdmin();
+    const first = await newOrg();
+    const second = await newOrg();
+
+    await membership(admin, first, "owner");
+
+    expect(await violation(membership(admin, second))).toBe("member_user_unique");
+    expect(await violation(membership(admin, first))).toBe("member_user_unique");
+  });
+
+  it("keeps an org that has customers: they belong to it", async () => {
+    const org = await newOrg();
+    await db.insert(tables.customer).values({ name: "Orgens kund", organizationId: org });
+
+    expect(
+      await violation(db.delete(tables.organization).where(eq(tables.organization.id, org))),
+    ).toBe("customer_organization_id_organization_id_fkey");
+  });
+
+  it("refuses a customer in an org that does not exist", async () => {
+    expect(
+      await violation(
+        db.insert(tables.customer).values({ name: "Vilse", organizationId: "no-such-org" }),
+      ),
+    ).toBe("customer_organization_id_organization_id_fkey");
+  });
+
+  it("is not a platform owner unless set", async () => {
+    const admin = await newAdmin();
+    const [row] = await db
+      .select({ platformOwner: tables.user.platformOwner })
+      .from(tables.user)
+      .where(eq(tables.user.id, admin));
+
+    expect(row?.platformOwner).toBe(false);
+  });
+});

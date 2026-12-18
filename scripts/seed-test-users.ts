@@ -1,6 +1,6 @@
 /**
- * Creates the test accounts the browser tests log in as: one admin and one customer contact (at a
- * test company). For the DEV database only.
+ * Creates the test accounts the browser tests log in as: one admin, the owner of a test org, and
+ * one customer contact (at a test company in that org). For the DEV database only.
  *
  *   bun run db:seed:test
  *
@@ -63,18 +63,48 @@ for (const spec of specs) {
 
 // Imported after dotenv has run, because the database module reads DATABASE_URL on import.
 const { db } = await import("#/db/index.ts");
-const { account, customer, user } = await import("#/db/schema.ts");
+const { account, customer, member, user } = await import("#/db/schema.ts");
 const { createAccount } = await import("#/server/accounts.ts");
+const { addMember, ensureOrg, membershipOf } = await import("#/server/orgs.ts");
 
 console.log(`Database host: ${new URL(setting("DATABASE_URL")).hostname}`);
+
+const testOrg = await ensureOrg({ name: "E2E Testorg", slug: "e2e-testorg" });
 
 const TEST_COMPANY = "Testkund AB";
 let [company] = await db.select().from(customer).where(eq(customer.name, TEST_COMPANY));
 if (!company) {
-  [company] = await db.insert(customer).values({ name: TEST_COMPANY }).returning();
+  [company] = await db
+    .insert(customer)
+    .values({ name: TEST_COMPANY, organizationId: testOrg.id })
+    .returning();
   console.log(`Created customer ${TEST_COMPANY}`);
 }
 if (!company) fail("Could not create the test customer.");
+if (company.organizationId !== testOrg.id) {
+  await db.update(customer).set({ organizationId: testOrg.id }).where(eq(customer.id, company.id));
+  console.log(`  moved ${TEST_COMPANY} into ${testOrg.name}`);
+}
+
+/**
+ * The test admin owns the test org, also when the account is from before orgs. The migration that
+ * brought orgs put every admin of the time in "Capace"; the test admin is moved out of it here.
+ * Only ever the test admin, on the dev database (see the checks above).
+ */
+async function ensureOwner(userId: string): Promise<void> {
+  const membership = await membershipOf(userId);
+  if (membership?.organizationId === testOrg.id && membership.role === "owner") return;
+  if (membership) {
+    await db
+      .update(member)
+      .set({ organizationId: testOrg.id, role: "owner" })
+      .where(eq(member.userId, userId));
+    console.log(`  moved the admin into ${testOrg.name}, as its owner`);
+    return;
+  }
+  await addMember({ userId, organizationId: testOrg.id, role: "owner" });
+  console.log(`  made the admin the owner of ${testOrg.name}`);
+}
 
 /** A customer signs in with a magic link and must never have a password, even from an older seed. */
 async function removePassword(userId: string): Promise<void> {
@@ -90,9 +120,10 @@ for (const spec of specs) {
   if (existing) {
     console.log(`Already there: ${spec.role} ${spec.email}`);
     if (spec.role === "customer") await removePassword(existing.id);
+    if (spec.role === "admin") await ensureOwner(existing.id);
     continue;
   }
-  await createAccount({
+  const { user: created } = await createAccount({
     email: spec.email,
     name: spec.name,
     password: spec.password,
@@ -100,5 +131,6 @@ for (const spec of specs) {
     customerId: spec.role === "customer" ? company.id : undefined,
   });
   console.log(`Created ${spec.role} ${spec.email}`);
+  if (spec.role === "admin") await ensureOwner(created.id);
 }
 process.exit(0);
