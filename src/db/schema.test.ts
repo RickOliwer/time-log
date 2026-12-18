@@ -132,6 +132,67 @@ describe("timebank", () => {
   });
 });
 
+describe("monthly timbank", () => {
+  it("stores a monthly timbank on the customer, or none", async () => {
+    const [monthly] = await db
+      .insert(tables.customer)
+      .values({
+        name: "Månad AB",
+        monthlyHours: 30,
+        monthlyPriceSek: 30_000,
+        monthlyFromMonth: "2027-01",
+      })
+      .returning();
+    const [plain] = await db.insert(tables.customer).values({ name: "Vanlig AB" }).returning();
+
+    expect(monthly?.monthlyHours).toBe(30);
+    expect(plain?.monthlyHours).toBeNull();
+  });
+
+  it("refuses a monthly timbank that is only half filled in", async () => {
+    expect(
+      await violation(db.insert(tables.customer).values({ name: "Halv AB", monthlyHours: 30 })),
+    ).toBe("customer_monthly_all_or_nothing");
+  });
+
+  it("refuses zero hours, a negative price and a month that is not a month", async () => {
+    const monthly = {
+      name: "Fel AB",
+      monthlyHours: 30,
+      monthlyPriceSek: 30_000,
+      monthlyFromMonth: "2027-01",
+    };
+
+    expect(
+      await violation(db.insert(tables.customer).values({ ...monthly, monthlyHours: 0 })),
+    ).toBe("customer_monthly_hours_positive");
+    expect(
+      await violation(db.insert(tables.customer).values({ ...monthly, monthlyPriceSek: -1 })),
+    ).toBe("customer_monthly_price_not_negative");
+    expect(
+      await violation(
+        db.insert(tables.customer).values({ ...monthly, monthlyFromMonth: "2027-13" }),
+      ),
+    ).toBe("customer_monthly_from_is_month");
+  });
+
+  it("makes at most one timbank per customer and month, while other timbanks are unlimited", async () => {
+    const { id: customerId } = await newCustomer();
+    const bank = { customerId, hours: 30, priceSek: 30_000, purchasedAt: "2027-01-01" };
+
+    await db.insert(tables.timebank).values({ ...bank, month: "2027-01" });
+    await db.insert(tables.timebank).values(bank);
+    await db.insert(tables.timebank).values(bank);
+
+    expect(await violation(db.insert(tables.timebank).values({ ...bank, month: "2027-01" }))).toBe(
+      "timebank_one_per_month",
+    );
+    expect(await violation(db.insert(tables.timebank).values({ ...bank, month: "januari" }))).toBe(
+      "timebank_month_is_month",
+    );
+  });
+});
+
 describe("time entry", () => {
   // Work is drawn from the banks to the exact minute, so only the minutes are stored.
   it.each([1, 59, 60, 61, 130, 190, 600])("stores %i minutes as they are", async (minutes) => {

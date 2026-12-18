@@ -5,7 +5,7 @@
  * hourly rate, the low-balance threshold, an admin's notes on a timbank, who logged the work, and
  * whether a period is locked.
  */
-import type { CustomerStatus } from "./customer-summary.ts";
+import type { CustomerStatus, CustomerSummary } from "./customer-summary.ts";
 import type { CustomerDetail } from "./customers.ts";
 
 export interface PortalView {
@@ -16,6 +16,8 @@ export interface PortalView {
   readonly uninvoicedOvertimeMinutes: number;
   /** SEK ex moms. */
   readonly uninvoicedOvertimeSek: number;
+  /** This month's timbank and the hours saved from earlier months, for a monthly customer. */
+  readonly monthly: CustomerSummary["monthly"];
   /** Oldest first, the order the hours are used in. */
   readonly timebanks: readonly {
     readonly id: string;
@@ -46,6 +48,7 @@ export function toPortalView(detail: CustomerDetail): PortalView {
     remainingMinutes: summary.remainingMinutes,
     uninvoicedOvertimeMinutes: summary.uninvoicedOvertimeMinutes,
     uninvoicedOvertimeSek: summary.uninvoicedOvertimeSek,
+    monthly: summary.monthly,
     timebanks: detail.timebanks.map((bank) => ({
       id: bank.id,
       purchasedAt: bank.purchasedAt,

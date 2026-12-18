@@ -19,6 +19,10 @@ These functions decide what customers pay. Treat every change as money.
     overtime, each sent only once.
   - The lock: entries on or before the latest `invoicedThrough` can't be
     changed.
+- The monthly timbank (`monthly-timebank.ts`, pure too) makes ordinary
+  timbanks, one per month dated the 1st; the ledger rules above are unchanged.
+  Its price suggestion: from 30 h a month 20 % off the hourly rate, rounded
+  half up to whole SEK.
 - Every change needs unit tests for the edge cases: exactly on the hour,
   1 minute over, rounding of the overtime price, 0 and negative minutes,
   an entry split across two banks, work dated before a bank was bought, overtime, a later bank after overtime,

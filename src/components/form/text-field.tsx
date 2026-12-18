@@ -15,7 +15,8 @@ export function TextField({
 }: {
   field: AnyFieldApi;
   label: string;
-  type?: "text" | "email" | "password" | "date";
+  /** `month` is a month picker where the browser has one, and a text box (`2027-01`) elsewhere. */
+  type?: "text" | "email" | "password" | "date" | "month";
   autoComplete?: string;
   /** `numeric` brings up the number keypad on a phone, without the quirks of type="number". */
   inputMode?: "numeric" | "text";

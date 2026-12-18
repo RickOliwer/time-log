@@ -111,6 +111,15 @@ The work is split into **small PRs that you review one at a time**. This session
 - The invoice number can be added, changed or cleared afterwards on the same page, for when the invoice is made from the basis. The CSV download stays.
 - The email text is pure (`src/server/invoice-basis.ts`), so the page and the email say the same. Migration `invoice_basis_sent` adds a nullable column, safe in one deploy.
 
+### Månadstimbank (monthly timbank)
+- A customer can have a monthly timbank: so many hours a month, for a price, from a month on (`customer.monthly_hours`, `monthly_price_sek`, `monthly_from_month`; all three or none). Each month gets a timbank of its own, dated the 1st, with `timebank.month` set. The database allows one per customer and month (`timebank_one_per_month`).
+- No scheduled job: the due months are made when a customer is loaded (`loadLedger`, the customer list, so the admin pages, the portal and logging time), with `onConflictDoNothing`. A month whose 1st is in an invoiced period is skipped, and the start month can't be set there.
+- Hours not used carry over by themselves: the ledger spends the oldest timbank first. Running out mid-month is still overtime, at the customer's hourly rate; the next month's hours never cover it.
+- The form suggests the price from the offer: from 30 h a month 20 % off the hourly rate (30 h × 1 250 kr → 30 000 kr), below that the ordinary rate (20 h → 25 000 kr). The admin can change it.
+- Changing it applies to the months without a timbank yet. Stopping it keeps the timbanks made. While it is on, a month's timbank can be edited but not deleted (it would come back).
+- Admin and portal show "Kvar: 44 h" with "Denna månad: 30 h av 30 h · Sparat från tidigare månader: 14 h"; the portal bar follows this month. Customers don't see the terms, only their timbanks.
+- Not in scope yet: the year-end reconciliation. Migration `monthly_timebank` only adds nullable columns and constraints, safe in one deploy.
+
 ## Verification (PR 1)
 1. Run `vp install`, `vp check` (Oxlint + Oxfmt + types) and `vp test run`; all must pass.
 2. Check port 3000 with `lsof -nP -iTCP:3000 -sTCP:LISTEN`. If it's taken, ask you before starting anything.

@@ -15,6 +15,7 @@ import { formatSek } from "#/lib/format.ts";
 import type { CustomerFormValues } from "#/lib/schemas/customer.ts";
 import { listContactsFn } from "#/server/contacts.fn.ts";
 import { getCustomer, updateCustomerFn } from "#/server/customers.fn.ts";
+import { monthSplitText } from "#/server/monthly-timebank.ts";
 import { listInvoicesFn } from "#/server/invoices.fn.ts";
 
 export const Route = createFileRoute("/admin/kunder/$customerId/")({
@@ -58,8 +59,13 @@ function CustomerPage() {
             ? "Ingen timbank ännu."
             : summary.status === "error"
               ? "Uppgifterna stämmer inte. Kontrollera timbankerna."
-              : `Kvar: ${formatDuration(summary.remainingMinutes)} av ${formatDuration(summary.purchasedMinutes)}`}
+              : summary.monthly?.thisMonth
+                ? `Kvar: ${formatDuration(summary.remainingMinutes)}`
+                : `Kvar: ${formatDuration(summary.remainingMinutes)} av ${formatDuration(summary.purchasedMinutes)}`}
         </p>
+        {summary.monthly && monthSplitText(summary.monthly) && (
+          <p className="text-muted-foreground text-sm">{monthSplitText(summary.monthly)}</p>
+        )}
         {summary.uninvoicedOvertimeMinutes > 0 && (
           <p className="text-destructive">
             Ofakturerad övertid: {formatDuration(summary.uninvoicedOvertimeMinutes)} (
@@ -79,8 +85,27 @@ function CustomerPage() {
             Lägg till timbank
           </Link>
         </CardHeader>
-        <CardContent>
-          <TimebankTable customerId={customer.id} timebanks={timebanks} />
+        <CardContent className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-sm">
+            <p>
+              <span className="font-medium">Månadstimbank: </span>
+              {customer.monthly
+                ? `${customer.monthly.hours} h i månaden för ${formatSek(customer.monthly.priceSek)} exkl. moms, från ${customer.monthly.fromMonth}. Timmar som inte används sparas till nästa månad.`
+                : "Ingen. Timbankerna läggs till för hand."}
+            </p>
+            <Link
+              to="/admin/kunder/$customerId/manadstimbank"
+              params={{ customerId: customer.id }}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              {customer.monthly ? "Ändra månadstimbank" : "Starta månadstimbank"}
+            </Link>
+          </div>
+          <TimebankTable
+            customerId={customer.id}
+            timebanks={timebanks}
+            monthlyFromMonth={customer.monthly?.fromMonth ?? null}
+          />
         </CardContent>
       </Card>
 

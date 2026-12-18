@@ -50,6 +50,14 @@ export const customer = pgTable(
      * asked for them: the admins are always told, customers only by choice.
      */
     alertContacts: boolean("alert_contacts").notNull().default(false),
+    /**
+     * The monthly timbank: this many hours each month, for this price, from this month on
+     * (`YYYY-MM`). All three are set, or none: then the customer has no monthly timbank.
+     */
+    monthlyHours: integer("monthly_hours"),
+    /** What a month's hours cost, SEK ex moms. */
+    monthlyPriceSek: integer("monthly_price_sek"),
+    monthlyFromMonth: text("monthly_from_month"),
     archivedAt: timestamp("archived_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
@@ -57,6 +65,16 @@ export const customer = pgTable(
     check("customer_name_not_blank", sql`length(btrim(${t.name})) > 0`),
     check("customer_hourly_rate_not_negative", sql`${t.hourlyRateSek} >= 0`),
     check("customer_threshold_not_negative", sql`${t.lowBalanceThresholdHours} >= 0`),
+    check(
+      "customer_monthly_all_or_nothing",
+      sql`num_nulls(${t.monthlyHours}, ${t.monthlyPriceSek}, ${t.monthlyFromMonth}) in (0, 3)`,
+    ),
+    check("customer_monthly_hours_positive", sql`${t.monthlyHours} > 0`),
+    check("customer_monthly_price_not_negative", sql`${t.monthlyPriceSek} >= 0`),
+    check(
+      "customer_monthly_from_is_month",
+      sql`${t.monthlyFromMonth} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`,
+    ),
   ],
 );
 
@@ -73,12 +91,17 @@ export const timebank = pgTable(
     priceSek: integer("price_sek").notNull(),
     purchasedAt: date("purchased_at", { mode: "string" }).notNull(),
     note: text(),
+    /** Set when the monthly timbank made it: the month (`YYYY-MM`) it is for. */
+    month: text(),
     createdAt: createdAt(),
   },
   (t) => [
     check("timebank_hours_positive", sql`${t.hours} > 0`),
     check("timebank_price_not_negative", sql`${t.priceSek} >= 0`),
+    check("timebank_month_is_month", sql`${t.month} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`),
     index("timebank_customer_idx").on(t.customerId),
+    // One timbank per month, however many requests try to create it at once.
+    unique("timebank_one_per_month").on(t.customerId, t.month),
   ],
 );
 

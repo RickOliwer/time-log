@@ -77,6 +77,29 @@ describe("summarizeCustomer", () => {
     expect(result).toMatchObject({ status: "empty", uninvoicedOvertimeMinutes: 0 });
   });
 
+  it("splits a monthly customer's time into this month and what was saved from before", () => {
+    const result = summarizeCustomer({
+      ...base,
+      banks: [
+        { id: "jan", hours: 30, purchasedAt: "2027-01-01", month: "2027-01" },
+        { id: "feb", hours: 30, purchasedAt: "2027-02-01", month: "2027-02" },
+      ],
+      // 16 h in January: 14 h are saved, and spent before February's hours.
+      entries: [{ id: "e1", workDate: "2027-01-20", minutesWorked: h(16) }],
+      currentMonth: "2027-02",
+    });
+
+    expect(result.monthly).toEqual({
+      thisMonth: { hours: 30, remainingMinutes: h(30) },
+      savedMinutes: h(14),
+    });
+    expect(result.remainingMinutes).toBe(h(44));
+  });
+
+  it("has no month split for a customer without monthly timbanks", () => {
+    expect(summarizeCustomer({ ...base, currentMonth: "2027-02" }).monthly).toBeNull();
+  });
+
   it("reports a customer whose invoices exceed their overtime as an error, not a crash", () => {
     const result = summarizeCustomer({
       ...base,

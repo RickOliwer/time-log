@@ -1,4 +1,5 @@
 import { balance, type Bank, type OvertimeInvoice, type WorkEntry } from "./ledger.ts";
+import { monthSplit, type Month } from "./monthly-timebank.ts";
 
 /**
  * What the admin sees for a customer at a glance. In order of importance:
@@ -21,6 +22,11 @@ export interface CustomerSummary {
   readonly uninvoicedOvertimeMinutes: number;
   /** SEK ex moms. */
   readonly uninvoicedOvertimeSek: number;
+  /**
+   * For a customer with monthly timbanks: this month's timbank and what was saved from earlier
+   * months. Null for everyone else.
+   */
+  readonly monthly: ReturnType<typeof monthSplit> | null;
 }
 
 export function summarizeCustomer(input: {
@@ -29,9 +35,12 @@ export function summarizeCustomer(input: {
   readonly orgNr: string | null;
   readonly hourlyRateSek: number;
   readonly lowBalanceThresholdHours: number;
-  readonly banks: readonly Bank[];
+  /** `month` is set on the timbanks the monthly timbank made. */
+  readonly banks: readonly (Bank & { readonly month?: Month | null })[];
   readonly entries: readonly WorkEntry[];
   readonly invoices: readonly OvertimeInvoice[];
+  /** This month in Sweden. Needed for the month split; without it there is none. */
+  readonly currentMonth?: Month;
 }): CustomerSummary {
   const identity = { id: input.id, name: input.name, orgNr: input.orgNr };
 
@@ -49,6 +58,7 @@ export function summarizeCustomer(input: {
       remainingMinutes: result.remainingMinutes,
       uninvoicedOvertimeMinutes: result.uninvoicedOvertimeMinutes,
       uninvoicedOvertimeSek: result.uninvoicedOvertimeSek,
+      monthly: monthlyOf(input, result.banks),
     };
   } catch (error) {
     // One customer with bad data must not hide all the others.
@@ -60,8 +70,22 @@ export function summarizeCustomer(input: {
       remainingMinutes: 0,
       uninvoicedOvertimeMinutes: 0,
       uninvoicedOvertimeSek: 0,
+      monthly: null,
     };
   }
+}
+
+function monthlyOf(
+  input: Parameters<typeof summarizeCustomer>[0],
+  usage: readonly { readonly bankId: string; readonly remainingMinutes: number }[],
+): CustomerSummary["monthly"] {
+  if (!input.currentMonth || !input.banks.some((bank) => bank.month)) return null;
+  const banks = input.banks.map((bank) => ({
+    month: bank.month ?? null,
+    hours: bank.hours,
+    remainingMinutes: usage.find((used) => used.bankId === bank.id)?.remainingMinutes ?? 0,
+  }));
+  return monthSplit(banks, input.currentMonth);
 }
 
 export function statusOf(input: {

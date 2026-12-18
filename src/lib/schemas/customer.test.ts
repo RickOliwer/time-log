@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { customerSchema, timebankSchema } from "./customer.ts";
+import {
+  customerSchema,
+  monthlyTimebankSchema,
+  setMonthlyTimebankSchema,
+  timebankSchema,
+} from "./customer.ts";
 
 const validCustomer = {
   name: "Acme AB",
@@ -119,5 +124,36 @@ describe("timebankSchema", () => {
     [{ note: "x".repeat(201) }, "Anteckningen får vara högst 200 tecken"],
   ])("refuses %j with a Swedish message", (change, message) => {
     expect(messages(timebankSchema.safeParse({ ...validBank, ...change }))).toContain(message);
+  });
+});
+
+describe("monthlyTimebankSchema", () => {
+  const valid = { hours: "30", priceSek: "30000", fromMonth: "2027-01" };
+
+  it("turns the typed text into numbers and keeps the month", () => {
+    expect(monthlyTimebankSchema.parse(valid)).toEqual({
+      hours: 30,
+      priceSek: 30_000,
+      fromMonth: "2027-01",
+    });
+  });
+
+  it.each([
+    [{ hours: "0" }, "Minst 1 timme i månaden"],
+    [{ hours: "" }, "Ange antal timmar i månaden"],
+    [{ hours: "2,5" }, "Ange antal hela timmar"],
+    [{ priceSek: "" }, "Ange priset per månad i kronor"],
+    [{ fromMonth: "2027-13" }, "Ange en giltig startmånad"],
+    [{ fromMonth: "januari" }, "Ange en giltig startmånad"],
+  ])("refuses %j with a Swedish message", (change, message) => {
+    const result = monthlyTimebankSchema.safeParse({ ...valid, ...change });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toBe(message);
+  });
+
+  it("needs a customer on the server", () => {
+    expect(setMonthlyTimebankSchema.safeParse({ ...valid, customerId: "" }).success).toBe(false);
+    expect(setMonthlyTimebankSchema.safeParse({ ...valid, customerId: "c1" }).success).toBe(true);
   });
 });

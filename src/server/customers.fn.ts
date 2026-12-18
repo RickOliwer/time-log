@@ -11,6 +11,7 @@ import {
   customerIdSchema,
   customerSchema,
   deleteTimebankSchema,
+  setMonthlyTimebankSchema,
   updateCustomerSchema,
   updateTimebankSchema,
 } from "#/lib/schemas/customer.ts";
@@ -20,6 +21,8 @@ import {
   deleteTimebank,
   getCustomerDetail,
   listCustomerSummaries,
+  setMonthlyTimebank,
+  stopMonthlyTimebank,
   updateCustomer,
   updateTimebank,
 } from "./customers.ts";
@@ -75,4 +78,19 @@ export const deleteTimebankFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     await requireAdmin();
     return deleteTimebank(data.customerId, data.timebankId);
+  });
+
+export const setMonthlyTimebankFn = createServerFn({ method: "POST" })
+  .validator(setMonthlyTimebankSchema)
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    const { customerId, ...values } = data;
+    return setMonthlyTimebank(customerId, values);
+  });
+
+export const stopMonthlyTimebankFn = createServerFn({ method: "POST" })
+  .validator(customerIdSchema)
+  .handler(async ({ data }) => {
+    await requireAdmin();
+    return stopMonthlyTimebank(data.customerId);
   });

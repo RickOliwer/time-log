@@ -2,12 +2,20 @@ import { Card, CardContent, CardHeader, CardTitle } from "#/components/ui/card.t
 import { Progress } from "#/components/ui/progress.tsx";
 import { formatDuration } from "#/lib/duration.ts";
 import { formatSek } from "#/lib/format.ts";
+import { monthSplitText } from "#/server/monthly-timebank.ts";
 import type { PortalView } from "#/server/portal-view.ts";
 
 /** What the customer wants to know first: how much time is left, and whether they ran over. */
 export function BalanceCard({ portal }: { portal: PortalView }) {
   const { status, purchasedMinutes, remainingMinutes } = portal;
-  const share = purchasedMinutes > 0 ? Math.round((remainingMinutes / purchasedMinutes) * 100) : 0;
+  // A monthly customer's bar follows this month's timbank; the saved hours are spent first.
+  const thisMonth = portal.monthly?.thisMonth ?? null;
+  const share = thisMonth
+    ? Math.round((thisMonth.remainingMinutes / (thisMonth.hours * 60)) * 100)
+    : purchasedMinutes > 0
+      ? Math.round((remainingMinutes / purchasedMinutes) * 100)
+      : 0;
+  const split = portal.monthly ? monthSplitText(portal.monthly) : null;
 
   return (
     <Card>
@@ -26,11 +34,16 @@ export function BalanceCard({ portal }: { portal: PortalView }) {
         ) : (
           <>
             <p className="text-3xl font-semibold">
-              Kvar: {formatDuration(remainingMinutes)} av {formatDuration(purchasedMinutes)}
+              {split
+                ? `Kvar: ${formatDuration(remainingMinutes)}`
+                : `Kvar: ${formatDuration(remainingMinutes)} av ${formatDuration(purchasedMinutes)}`}
             </p>
+            {split && <p className="text-muted-foreground">{split}</p>}
             <Progress
               value={share}
-              aria-label="Kvarvarande timmar i timbanken"
+              aria-label={
+                thisMonth ? "Kvarvarande timmar denna månad" : "Kvarvarande timmar i timbanken"
+              }
               // A fixed text: the default is formatted in the machine's locale, which differs
               // between the server and the browser.
               getAriaValueText={(_formatted, value) => `${value ?? 0} procent kvar`}

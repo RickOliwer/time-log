@@ -11,6 +11,7 @@ const detail: CustomerDetail = {
     hourlyRateSek: 1337,
     lowBalanceThresholdHours: 7,
     alertContacts: true,
+    monthly: { hours: 10, priceSek: 29_999, fromMonth: "2025-07" },
   },
   summary: {
     id: "cust-secret-id",
@@ -21,6 +22,7 @@ const detail: CustomerDetail = {
     remainingMinutes: 0,
     uninvoicedOvertimeMinutes: 70,
     uninvoicedOvertimeSek: 1560,
+    monthly: { thisMonth: { hours: 10, remainingMinutes: 0 }, savedMinutes: 0 },
   },
   timebanks: [
     {
@@ -29,6 +31,7 @@ const detail: CustomerDetail = {
       priceSek: 12000,
       purchasedAt: "2026-01-01",
       note: "intern anteckning om rabatt",
+      month: "2026-01",
       usedMinutes: 600,
       remainingMinutes: 0,
       locked: true,
@@ -56,6 +59,7 @@ describe("toPortalView", () => {
       remainingMinutes: 0,
       uninvoicedOvertimeMinutes: 70,
       uninvoicedOvertimeSek: 1560,
+      monthly: { thisMonth: { hours: 10, remainingMinutes: 0 }, savedMinutes: 0 },
       timebanks: [
         { id: "b1", purchasedAt: "2026-01-01", hours: 10, remainingMinutes: 0, priceSek: 12000 },
       ],
@@ -84,6 +88,10 @@ describe("toPortalView", () => {
       "invoicedThrough",
       "alertContacts",
       "usedMinutes",
+      // The terms of the monthly timbank are for the admin.
+      "29999",
+      "2025-07",
+      "fromMonth",
     ]) {
       expect(text, secret).not.toContain(secret);
     }
