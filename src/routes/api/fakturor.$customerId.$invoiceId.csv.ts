@@ -1,7 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { db } from "#/db/index.ts";
 import { AccessError } from "#/server/access.ts";
 import { invoiceCsvFor } from "#/server/invoices.ts";
+import { customerInOrg } from "#/server/org-queries.ts";
 import { adminFromHeaders } from "#/server/session.ts";
 
 /**
@@ -16,7 +18,11 @@ async function handle({
   params: { customerId: string; invoiceId: string };
 }): Promise<Response> {
   try {
-    await adminFromHeaders(request.headers);
+    const admin = await adminFromHeaders(request.headers);
+    // Another org's customer is not found, just like one that does not exist.
+    if (!(await customerInOrg(db, params.customerId, admin.organizationId))) {
+      return new Response(null, { status: 404 });
+    }
   } catch (error) {
     if (error instanceof AccessError) {
       return new Response(null, { status: error.code === "UNAUTHORIZED" ? 401 : 403 });

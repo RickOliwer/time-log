@@ -9,15 +9,17 @@
  * trade-off is that if the email then fails, it is logged and not retried. A failed alert never
  * undoes the work that was logged.
  */
-import { and, eq } from "drizzle-orm";
+
+import { eq } from "drizzle-orm";
 
 import { db } from "#/db/index.ts";
-import { lowBalanceAlert, user } from "#/db/schema.ts";
+import { lowBalanceAlert } from "#/db/schema.ts";
 import { listContacts } from "./contacts.ts";
 import { loadLedger } from "./customers.ts";
 import { sendEmail } from "./email.ts";
 import { alertsToSend, balance } from "./ledger.ts";
 import { lowBalanceMessages } from "./low-balance-messages.ts";
+import { orgAlertRecipients } from "./org-queries.ts";
 import type { CustomerLedger } from "./timebank-rules.ts";
 
 /** Where the links in the emails point, and how an email is sent in the background. */
@@ -71,11 +73,10 @@ export async function sendAlertsAfterChange(
       .returning({ kind: lowBalanceAlert.kind });
     if (claimed.length === 0) return;
 
+    // The admins of the customer's own org: another org's must not learn of its customers.
+    const organizationId = loaded.customer.organizationId;
     const [admins, contacts] = await Promise.all([
-      db
-        .select({ name: user.name, email: user.email })
-        .from(user)
-        .where(and(eq(user.role, "admin"), eq(user.banned, false))),
+      organizationId ? orgAlertRecipients(db, organizationId) : [],
       listContacts(customerId),
     ]);
 
