@@ -261,3 +261,63 @@ export async function customerSnapshot(customerId: string) {
   ]);
   return { customer, banks, entries, invoices, contacts };
 }
+
+/** The newest invitation to this address, as the emailed link carries it. */
+export async function latestInvitation(email: string) {
+  const rows = await sql()`select id, status, role, organization_id from invitation
+    where email = ${email} order by created_at desc limit 1`;
+  const row = rows[0] as
+    | { id: string; status: string; role: string; organization_id: string }
+    | undefined;
+  if (!row) throw new Error(`No invitation to ${email}`);
+  return { id: row.id, status: row.status, role: row.role, organizationId: row.organization_id };
+}
+
+/** An invitation straight in the database, to an org by slug. Returns its id. */
+export async function addInvitationRow(
+  email: string,
+  org: string,
+  options: { role?: "owner" | "admin"; expiresInMinutes?: number } = {},
+): Promise<string> {
+  const id = crypto.randomUUID();
+  const organizationId = await orgId(org);
+  const minutes = options.expiresInMinutes ?? 7 * 24 * 60;
+  await sql()`insert into invitation (id, organization_id, email, role, status, expires_at, inviter_id)
+    select ${id}, ${organizationId}, ${email}, ${options.role ?? "admin"}, 'pending',
+      now() + make_interval(mins => ${minutes}), id
+    from "user" where email = ${ADMIN.email}`;
+  return id;
+}
+
+/** An admin straight in the database, as a member of an org by slug. Returns their member id. */
+export async function addAdminRow(email: string, org: string, role: "owner" | "admin" = "admin") {
+  const userId = crypto.randomUUID();
+  const memberId = crypto.randomUUID();
+  const db = sql();
+  await db`insert into "user" (id, name, email, email_verified, role)
+    values (${userId}, ${`Admin ${email}`}, ${email}, true, 'admin')`;
+  await db`insert into member (id, organization_id, user_id, role, created_at)
+    values (${memberId}, ${await orgId(org)}, ${userId}, ${role}, now())`;
+  return memberId;
+}
+
+/** What is stored for an admin: their org and role, whether they are banned, and their sessions. */
+export async function adminRecord(email: string) {
+  const rows = await sql()`select u.banned, m.role, o.slug,
+      (select count(*)::int from session s where s.user_id = u.id) as sessions
+    from "user" u left join member m on m.user_id = u.id
+    left join organization o on o.id = m.organization_id where u.email = ${email}`;
+  const row = rows[0] as
+    | { banned: boolean | null; role: string | null; slug: string | null; sessions: number }
+    | undefined;
+  return row ?? null;
+}
+
+/** Removes the people and invitations whose address ends in `@domain`. */
+export async function deletePeopleAt(domain: string): Promise<void> {
+  const like = `%@${domain}`;
+  const db = sql();
+  await db`delete from invitation where email like ${like}`;
+  // Their memberships, sessions and accounts go with them.
+  await db`delete from "user" where email like ${like}`;
+}

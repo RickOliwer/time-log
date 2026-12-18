@@ -9,6 +9,7 @@ import {
   Menu,
   Settings2,
   UserPlus,
+  UserRoundCog,
   Users,
   X,
 } from "lucide-react";
@@ -111,6 +112,10 @@ export function AppShell({
             <Link {...navigation} to="/admin/kunder/ny">
               <UserPlus />
               Skapa kund
+            </Link>
+            <Link {...navigation} to="/admin/administratorer">
+              <UserRoundCog />
+              Administratörer
             </Link>
             {customerId && (
               <>
