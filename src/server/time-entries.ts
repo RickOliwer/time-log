@@ -4,7 +4,7 @@
  * allowed is decided by `time-entry-rules.ts`. The ledger draws the exact time worked from the
  * timbanks: 2 h 10 min takes 2 h 10 min.
  */
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { z } from "zod";
 
 import { db } from "#/db/index.ts";
@@ -57,7 +57,11 @@ export async function updateTimeEntry(
   });
   if (!check.ok) return check;
 
-  await db.update(timeEntry).set(values).where(eq(timeEntry.id, entryId));
+  // The rule found the entry among this customer's work; the write says so too.
+  await db
+    .update(timeEntry)
+    .set(values)
+    .where(and(eq(timeEntry.id, entryId), eq(timeEntry.customerId, customerId)));
   await sendAlertsAfterChange(customerId, remainingMinutesOf(loaded.ledger), alerts);
   return { ok: true };
 }
@@ -72,6 +76,8 @@ export async function deleteTimeEntry(
   const check = checkDeleteEntry(loaded.ledger, entryId);
   if (!check.ok) return check;
 
-  await db.delete(timeEntry).where(eq(timeEntry.id, entryId));
+  await db
+    .delete(timeEntry)
+    .where(and(eq(timeEntry.id, entryId), eq(timeEntry.customerId, customerId)));
   return { ok: true };
 }

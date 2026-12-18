@@ -149,6 +149,21 @@ required.
 - Nothing is scoped by org yet: with "Capace" the only real org that changes nothing. PR 2 must
   ship before a second real org exists.
 
+**PR 2, each org sees only its own data:**
+- Every admin server function about a customer starts with `requireAdminOf(customerId)`: the
+  admin's org must be the customer's. Another org's customer, one in no org and one that does not
+  exist are all the same "not found", so they can't be told apart. The CSV download checks the same
+  and answers 404.
+- The customer list reads only the org's customers, and only their timbanks, work and invoices.
+- Low-balance emails go to the admins of the customer's own org (`orgAlertRecipients`), no longer
+  to every admin. A customer in no org mails no admin.
+- Writes to a timbank or a piece of work also name the customer in their `where`, besides the rule
+  that found them among the customer's own.
+- The org queries take the database as an argument (`src/server/org-queries.ts`) and are tested on
+  a real Postgres. `e2e/org-isolation.spec.ts` tries every page, the CSV and all 19 server
+  functions on another org's customer, each next to the same call on the admin's own, and checks
+  that nothing of the other customer changed.
+
 ## Verification (PR 1)
 1. Run `vp install`, `vp check` (Oxlint + Oxfmt + types) and `vp test run`; all must pass.
 2. Check port 3000 with `lsof -nP -iTCP:3000 -sTCP:LISTEN`. If it's taken, ask you before starting anything.

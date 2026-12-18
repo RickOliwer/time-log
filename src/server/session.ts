@@ -1,5 +1,7 @@
+import { notFound } from "@tanstack/react-router";
 import { getRequest } from "@tanstack/react-start/server";
 
+import { db } from "#/db/index.ts";
 import { auth } from "#/lib/auth.ts";
 import {
   adminInOrg,
@@ -11,6 +13,7 @@ import {
   type AppSession,
   type CustomerSession,
 } from "./access.ts";
+import { customerInOrg } from "./org-queries.ts";
 import { membershipOf } from "./orgs.ts";
 
 /** Reads the signed-in person from a request's cookies. Null when nobody (valid) is signed in. */
@@ -35,6 +38,17 @@ export async function adminFromHeaders(headers: Headers): Promise<AdminSession> 
  */
 export async function requireAdmin(): Promise<AdminSession> {
   return adminFromHeaders(getRequest().headers);
+}
+
+/**
+ * Use at the top of every admin server function about one customer, instead of `requireAdmin()`.
+ * A customer of another org, one in no org, and one that does not exist are all "not found": an
+ * admin can't tell them apart, so another org's customers can't be guessed at.
+ */
+export async function requireAdminOf(customerId: string): Promise<AdminSession> {
+  const admin = await requireAdmin();
+  if (!(await customerInOrg(db, customerId, admin.organizationId))) throw notFound();
+  return admin;
 }
 
 /** Use at the top of every server function only an org's owner may call. */

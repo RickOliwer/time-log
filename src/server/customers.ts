@@ -7,7 +7,7 @@
  * written in a separate step. With one admin that is fine. Two admins changing the same customer
  * in the same second could slip past a rule, and the database's own constraints are the backstop.
  */
-import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 
 import { db } from "#/db/index.ts";
 import { customer, lowBalanceAlert, overtimeInvoice, timebank, timeEntry } from "#/db/schema.ts";
@@ -225,16 +225,21 @@ export async function loadLedger(customerId: string) {
 }
 
 /** Every active customer, with where they stand. Four queries however many customers there are. */
-export async function listCustomerSummaries(): Promise<readonly CustomerSummary[]> {
+/** One org's customers, with their balances. Nothing of another org's is read. */
+export async function listCustomerSummaries(
+  organizationId: string,
+): Promise<readonly CustomerSummary[]> {
   const customers = await db
     .select()
     .from(customer)
-    .where(isNull(customer.archivedAt))
+    .where(and(eq(customer.organizationId, organizationId), isNull(customer.archivedAt)))
     .orderBy(asc(customer.name));
+  if (customers.length === 0) return [];
   await Promise.all(customers.map(makeDueMonthlyTimebanks));
 
+  const ids = customers.map((row) => row.id);
   const [banks, entries, invoices] = await Promise.all([
-    db.select().from(timebank),
+    db.select().from(timebank).where(inArray(timebank.customerId, ids)),
     db
       .select({
         id: timeEntry.id,
@@ -242,7 +247,8 @@ export async function listCustomerSummaries(): Promise<readonly CustomerSummary[
         workDate: timeEntry.workDate,
         minutesWorked: timeEntry.minutesWorked,
       })
-      .from(timeEntry),
+      .from(timeEntry)
+      .where(inArray(timeEntry.customerId, ids)),
     db
       .select({
         customerId: overtimeInvoice.customerId,
@@ -250,7 +256,8 @@ export async function listCustomerSummaries(): Promise<readonly CustomerSummary[
         hours: overtimeInvoice.hours,
         invoicedThrough: overtimeInvoice.invoicedThrough,
       })
-      .from(overtimeInvoice),
+      .from(overtimeInvoice)
+      .where(inArray(overtimeInvoice.customerId, ids)),
   ]);
 
   return customers.map((row) =>
@@ -395,7 +402,11 @@ export async function updateTimebank(
   });
   if (!check.ok) return check;
 
-  await db.update(timebank).set(values).where(eq(timebank.id, timebankId));
+  // The rule found the timbank among this customer's; the write says so too.
+  await db
+    .update(timebank)
+    .set(values)
+    .where(and(eq(timebank.id, timebankId), eq(timebank.customerId, customerId)));
   return { ok: true };
 }
 
@@ -420,7 +431,9 @@ export async function deleteTimebank(
   });
   if (!check.ok) return check;
 
-  await db.delete(timebank).where(eq(timebank.id, timebankId));
+  await db
+    .delete(timebank)
+    .where(and(eq(timebank.id, timebankId), eq(timebank.customerId, customerId)));
   return { ok: true };
 }
 

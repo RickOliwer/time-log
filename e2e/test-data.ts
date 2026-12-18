@@ -27,14 +27,40 @@ export function testNames(tag: string) {
   };
 }
 
+/** The org the test admin owns (made by `bun run db:seed:test`). */
+export const TEST_ORG_SLUG = "e2e-testorg";
+/** Another business, for tests that its data stays out of the test admin's sight. */
+export const OTHER_ORG_SLUG = "e2e-annan-org";
+
+const orgIds = new Map<string, string>();
+
+/** The id of an org by its slug. The other org is made the first time it is asked for. */
+export async function orgId(slug: string): Promise<string> {
+  const known = orgIds.get(slug);
+  if (known) return known;
+  if (slug === OTHER_ORG_SLUG) {
+    await sql()`insert into organization (id, name, slug, created_at)
+      values (${crypto.randomUUID()}, 'E2E Annan org', ${slug}, now())
+      on conflict (slug) do nothing`;
+  }
+  const rows = await sql()`select id from organization where slug = ${slug}`;
+  const id = (rows[0] as { id?: string } | undefined)?.id;
+  if (!id) throw new Error(`No org "${slug}". Run bun run db:seed:test.`);
+  orgIds.set(slug, id);
+  return id;
+}
+
+/** A customer, in the test admin's org unless `org` names another (by slug). */
 export async function createCustomerRow(
   name: string,
-  options: { thresholdHours?: number; hourlyRateSek?: number; orgNr?: string } = {},
+  options: { thresholdHours?: number; hourlyRateSek?: number; orgNr?: string; org?: string } = {},
 ): Promise<string> {
   const id = crypto.randomUUID();
-  await sql()`insert into customer (id, name, org_nr, hourly_rate_sek, low_balance_threshold_hours)
-    values (${id}, ${name}, ${options.orgNr ?? null}, ${options.hourlyRateSek ?? 1250},
-      ${options.thresholdHours ?? 5})`;
+  const organizationId = await orgId(options.org ?? TEST_ORG_SLUG);
+  await sql()`insert into customer
+      (id, organization_id, name, org_nr, hourly_rate_sek, low_balance_threshold_hours)
+    values (${id}, ${organizationId}, ${name}, ${options.orgNr ?? null},
+      ${options.hourlyRateSek ?? 1250}, ${options.thresholdHours ?? 5})`;
   return id;
 }
 
@@ -214,4 +240,24 @@ export async function setMonthlyRow(
 ): Promise<void> {
   await sql()`update customer set monthly_hours = ${hours}, monthly_price_sek = ${priceSek},
     monthly_from_month = ${fromMonth} where id = ${customerId}`;
+}
+
+/**
+ * Everything stored for a customer, in a stable order: to check that nothing about it changed.
+ */
+export async function customerSnapshot(customerId: string) {
+  const db = sql();
+  const [customer, banks, entries, invoices, contacts] = await Promise.all([
+    db`select name, org_nr, hourly_rate_sek, low_balance_threshold_hours, alert_contacts,
+        monthly_hours, monthly_price_sek, monthly_from_month, archived_at, organization_id
+      from customer where id = ${customerId}`,
+    db`select id, hours, price_sek, purchased_at::text, note, month from timebank
+      where customer_id = ${customerId} order by id`,
+    db`select id, work_date::text, minutes_worked, description from time_entry
+      where customer_id = ${customerId} order by id`,
+    db`select id, minutes, amount_sek, invoice_ref, basis_sent_at, invoiced_through::text
+      from overtime_invoice where customer_id = ${customerId} order by id`,
+    db`select id, name, email from "user" where customer_id = ${customerId} order by id`,
+  ]);
+  return { customer, banks, entries, invoices, contacts };
 }
